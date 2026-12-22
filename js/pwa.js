@@ -2,7 +2,7 @@
 // en iPhone no existe este flujo del navegador, por eso ahí simplemente no aparece).
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   });
 }
 
