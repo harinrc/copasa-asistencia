@@ -5,7 +5,9 @@ import {
   collection, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, ordenarEmpleados, coincideBusqueda } from "./formato.js";
-import { exportarExcelBonito } from "./excel-export.js";
+import {
+  exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
+} from "./excel-export.js";
 
 let empleados = [];
 let registros = [];
@@ -142,37 +144,41 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const { desde, hasta } = getRangoFechas();
   if (!desde || !hasta) return alert("Elige un rango de fechas primero.");
   const fechas = listarFechas(desde, hasta);
+  const etiquetasFechas = etiquetasFechasExcel(fechas);
 
+  function letraColumna(numero) {
+    let letra = "";
+    while (numero > 0) {
+      const resto = (numero - 1) % 26;
+      letra = String.fromCharCode(65 + resto) + letra;
+      numero = Math.floor((numero - 1) / 26);
+    }
+    return letra;
+  }
+  const filaInicial = 3;
+  const ultimaFechaColumna = 3 + fechas.length;
+  const columnaTotalPeriodo = ultimaFechaColumna + 1;
   const filas = empleados.map((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
-    const filaExcel = indice + 2;
-    const ultimaFechaColumna = 3 + fechas.length;
-    function letraColumna(numero) {
-      let letra = "";
-      while (numero > 0) {
-        const resto = (numero - 1) % 26;
-        letra = String.fromCharCode(65 + resto) + letra;
-        numero = Math.floor((numero - 1) / 26);
-      }
-      return letra;
-    }
+    const filaExcel = filaInicial + indice;
     const fila = {
       "N°": indice + 1,
       "Empleado": emp.nombre,
       "Cargo": emp.cargo || ""
     };
-    fechas.forEach(f => {
+    fechas.forEach((f, indiceFecha) => {
+      const etiqueta = etiquetasFechas[indiceFecha];
       const reg = propios.find(r => r.fecha === f);
       if (!reg) {
-        fila[etiquetaFecha(f)] = 0;
+        fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
-        fila[etiquetaFecha(f)] = celdaDeducida(reg).texto;
+        fila[etiqueta] = celdaDeducida(reg).texto;
       } else {
-        fila[etiquetaFecha(f)] = deduccionBanco(reg);
+        fila[etiqueta] = deduccionBanco(reg);
       }
     });
     fila["Total periodo"] = {
-      formula: `=SUM(D${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel})`,
+      formula: formulaSumaDuraciones(`D${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel}`),
       result: round2(propios
         .filter(r => r.fecha >= desde && r.fecha <= hasta)
         .reduce((total, r) => total + deduccionBanco(r), 0))
@@ -181,13 +187,21 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   });
   const totalFila = { "N°": "", "Empleado": "TOTAL", "Cargo": "" };
   fechas.forEach((fecha, indiceFecha) => {
-    const totalDia = round2(registros
-      .filter(r => r.fecha === fecha)
-      .reduce((total, r) => total + deduccionBanco(r), 0));
-    totalFila[etiquetaFecha(fecha)] = totalDia;
+    const columna = 4 + indiceFecha;
+    const etiqueta = etiquetasFechas[indiceFecha];
+    const totalDia = round2(filas.reduce((total, fila) => (
+      total + (typeof fila[etiqueta] === "number" ? fila[etiqueta] : 0)
+    ), 0));
+    totalFila[etiqueta] = {
+      formula: formulaSumaDuraciones(`${letraColumna(columna)}${filaInicial}:${letraColumna(columna)}${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
+      result: totalDia
+    };
   });
   const totalGeneral = round2(filas.reduce((total, fila) => total + (fila["Total periodo"]?.result || 0), 0));
-  totalFila["Total periodo"] = totalGeneral;
+  totalFila["Total periodo"] = {
+    formula: formulaSumaDuraciones(`${letraColumna(columnaTotalPeriodo)}${filaInicial}:${letraColumna(columnaTotalPeriodo)}${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
+    result: totalGeneral
+  };
 
   const textoOriginal = btn.textContent;
   btn.disabled = true;
@@ -200,12 +214,13 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         filas,
         columnas: [
           "N°", "Empleado", "Cargo",
-          ...fechas.map(etiquetaFecha),
+          ...etiquetasFechas,
           "Total periodo"
         ],
+        omitirCerosEnColumnas: etiquetasFechas,
         formatos: {
-          "Total periodo": "[h]:mm",
-          ...Object.fromEntries(fechas.map(f => [etiquetaFecha(f), "[h]:mm"]))
+          "Total periodo": FORMATO_DURACION_EXCEL,
+          ...Object.fromEntries(etiquetasFechas.map(etiqueta => [etiqueta, FORMATO_DURACION_EXCEL]))
         },
         totalFila
       }],

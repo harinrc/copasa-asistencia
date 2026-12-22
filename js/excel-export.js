@@ -10,8 +10,50 @@ const COLOR_FRANJA = "FFF6F6F6";     // gris muy claro para filas pares
 const COLOR_BORDE = "FFDDDDDD";
 const COLOR_TITULO = "FF8F101F";
 const NOMBRE_PLANTILLA = "REPORTE DE ASISTENCIA DEL 27 DE AGOSTO AL 08 DE SEPTIEMBRE 2026.xlsx";
+export const FORMATO_DURACION_EXCEL = "[hh]:mm;-[hh]:mm;00:00";
+const FORMATO_HORAS_EXCEL = FORMATO_DURACION_EXCEL;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS_SEMANA = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+
+export function formulaSumaDuraciones(rango) {
+  return `=ROUND(SUM(${rango})*24,2)/24`;
+}
+
+export function etiquetasFechasExcel(fechas) {
+  const etiquetasBase = fechas.map((fecha) => {
+    const [anio, mes, dia] = fecha.split("-").map(Number);
+    return { anio, base: `${dia}-${MESES_CORTOS[mes - 1]}` };
+  });
+  const frecuencias = new Map();
+  etiquetasBase.forEach(({ base }) => frecuencias.set(base, (frecuencias.get(base) || 0) + 1));
+  return etiquetasBase.map(({ anio, base }) => (
+    frecuencias.get(base) > 1 ? `${base}-${anio}` : base
+  ));
+}
+
+function normalizarValorExcel(valor, formato, omitirCero = false) {
+  const esDuracion = /^\[h+\]:mm(?:;[^;]*;[^;]*)?$/i.test(formato || "");
+  const convertirHoras = (resultado) => (
+    esDuracion && typeof resultado === "number" ? resultado / 24 : resultado
+  );
+
+  if (valor && typeof valor === "object" && valor.formula) {
+    const resultado = omitirCero && valor.result === 0 ? "" : convertirHoras(valor.result);
+    return { formula: valor.formula, result: resultado };
+  }
+  if (esDuracion && typeof valor === "number") {
+    if (omitirCero && valor === 0) return "";
+    return valor / 24;
+  }
+  return valor ?? "";
+}
+
+function adaptarFormulaPlantilla(formula) {
+  const columnas = { D: "C", E: "D", F: "E", G: "F", H: "G", I: "H" };
+  return formula.replace(/\b([D-I])(\d+)\b/g, (referencia, columna, fila) => (
+    `${columnas[columna]}${fila}`
+  ));
+}
 
 function numeroColumna(letras) {
   return letras.split("").reduce((total, letra) => total * 26 + letra.charCodeAt(0) - 64, 0);
@@ -153,9 +195,18 @@ function escribirFilaDiaria(ws, datos, numero, plantillaFila) {
   valores.forEach((valor, columna) => {
     const celda = filaExcel.getCell(columna + 1);
     if (valor && typeof valor === "object" && valor.formula) {
-      celda.value = { formula: valor.formula, result: valor.result };
+      const formula = adaptarFormulaPlantilla(valor.formula);
+      celda.value = normalizarValorExcel(
+        { formula, result: valor.result },
+        columna >= 4 && columna <= 7 ? FORMATO_HORAS_EXCEL : "",
+        columna >= 4 && columna <= 6
+      );
     } else {
-      celda.value = valor ?? "";
+      celda.value = normalizarValorExcel(
+        valor,
+        columna >= 4 && columna <= 7 ? FORMATO_HORAS_EXCEL : "",
+        columna >= 4 && columna <= 6
+      );
     }
   });
   const borde = { style: "thin", color: { argb: "FF000000" } };
@@ -172,7 +223,7 @@ function escribirFilaDiaria(ws, datos, numero, plantillaFila) {
   filaExcel.getCell(3).numFmt = "hh:mm AM/PM";
   filaExcel.getCell(4).numFmt = "hh:mm AM/PM";
   for (let columna = 5; columna <= 8; columna++) {
-    filaExcel.getCell(columna).numFmt = "[h]:mm";
+    filaExcel.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
   }
   if (datos._especial) {
     ws.mergeCells(rangoFusionado);
@@ -227,10 +278,10 @@ async function exportarConPlantilla(hojas, nombreArchivo) {
     filaTotales.getCell(2).value = "TOTAL DEL DÍA";
     for (const [columna, letra] of [[5, "E"], [6, "F"], [7, "G"], [8, "H"]]) {
       filaTotales.getCell(columna).value = {
-        formula: `=SUM(${letra}3:${letra}${2 + hoja.filas.length})`,
+        formula: formulaSumaDuraciones(`${letra}3:${letra}${Math.max(3, 2 + hoja.filas.length)}`),
         result: null
       };
-      filaTotales.getCell(columna).numFmt = "[h]:mm";
+      filaTotales.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
     }
     for (let columna = 1; columna <= 9; columna++) {
       const celda = filaTotales.getCell(columna);
@@ -318,15 +369,15 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
       }
     });
     if (tipo === "acumulado") {
-      fila.getCell(5).numFmt = "[h]:mm";
-      fila.getCell(6).numFmt = "[h]:mm";
-      fila.getCell(7).numFmt = "[h]:mm";
+      fila.getCell(5).numFmt = FORMATO_HORAS_EXCEL;
+      fila.getCell(6).numFmt = FORMATO_HORAS_EXCEL;
+      fila.getCell(7).numFmt = FORMATO_HORAS_EXCEL;
       for (let columna = 9; columna <= 8 + fechas.length; columna++) {
-        fila.getCell(columna).numFmt = "[h]:mm";
+        fila.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
       }
     } else {
       for (let columna = 4; columna <= 3 + fechas.length; columna++) {
-        fila.getCell(columna).numFmt = "[h]:mm";
+        fila.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
       }
     }
   });
@@ -344,7 +395,7 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
           formula: `=SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
           result: null
         };
-        filaTotal.getCell(columna).numFmt = "[h]:mm";
+        filaTotal.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
       }
     } else if (tipo === "deducido") {
       const ultimaColumna = 3 + fechas.length;
@@ -354,7 +405,7 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
           formula: `=SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
           result: null
         };
-        filaTotal.getCell(columna).numFmt = "[h]:mm";
+        filaTotal.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
       }
     }
     for (let columna = 1; columna <= (tipo === "acumulado" ? 8 + fechas.length : 3 + fechas.length); columna++) {
@@ -397,6 +448,8 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "COPASA";
   wb.created = new Date();
+  // El sistema 1904 permite mostrar saldos de duración negativos en Excel.
+  wb.properties.date1904 = true;
   wb.calcProperties.fullCalcOnLoad = true;
 
   hojas.forEach((hoja) => {
@@ -480,12 +533,13 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
         columnas.forEach((c, i) => {
           const cell = filaExcel.getCell(i + 1);
           const valor = fila[c];
-          if (valor && typeof valor === "object" && valor.formula) {
-            cell.value = { formula: valor.formula, result: valor.result };
-          } else {
-            cell.value = valor ?? "";
-          }
-          if (hoja.formatos?.[c]) cell.numFmt = hoja.formatos[c];
+          const formato = hoja.formatos?.[c] || "";
+          cell.value = normalizarValorExcel(
+            valor,
+            formato,
+            hoja.omitirCerosEnColumnas?.includes(c) || false
+          );
+          if (formato) cell.numFmt = formato;
           cell.font = { size: 11 };
           cell.border = bordeSegunPosicion({ abajo: esUltimaFila, izquierda: i === 0, derecha: i === ultimaColumna });
           cell.alignment = { vertical: "middle", horizontal: "center" };
@@ -514,10 +568,8 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
           cell.value = "";
         } else if (i === 1) {
           cell.value = "TOTAL";
-        } else if (typeof hoja.totalFila[c] === "object" && hoja.totalFila[c]?.formula) {
-          cell.value = { formula: hoja.totalFila[c].formula, result: hoja.totalFila[c].result };
         } else if (hoja.totalFila[c] !== undefined) {
-          cell.value = hoja.totalFila[c];
+          cell.value = normalizarValorExcel(hoja.totalFila[c], hoja.formatos?.[c] || "");
         } else {
           cell.value = "";
         }

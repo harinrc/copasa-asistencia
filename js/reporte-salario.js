@@ -6,7 +6,7 @@ import {
   collection, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, ordenarEmpleados, coincideBusqueda } from "./formato.js";
-import { exportarExcelBonito } from "./excel-export.js";
+import { exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones } from "./excel-export.js";
 
 let empleados = [];
 let registros = [];
@@ -56,7 +56,7 @@ function round2(n) { return Math.round(n * 100) / 100; }
 function filasPeriodo() {
   const { desde, hasta } = getRangoFechas();
   return registros
-    .filter(r => (r.horasDeducidasSalario || 0) > 0)
+    .filter(r => r.tipo === "falta" || (r.horasDeducidasSalario || 0) > 0)
     .filter(r => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta));
 }
 
@@ -99,7 +99,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const { desde, hasta } = getRangoFechas();
   const filas = filasPeriodo().map((r, indice) => {
     const emp = empleados.find(e => e.id === r.employeeId);
-    const filaExcel = indice + 2;
+    const filaExcel = indice + 3;
     const horasDecimal = r.tipo === "falta"
       ? 8
       : (r.horasDeducidasSalario || 0);
@@ -110,7 +110,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Fecha": r.fecha,
       "Motivo": motivo(r),
       "Horas deducidas": {
-        formula: `=IF(E${filaExcel}="Falta injustificada",8,H${filaExcel})`,
+        formula: `=IF(E${filaExcel}="Falta injustificada",8/24,H${filaExcel})`,
         result: r.tipo === "falta" ? 8 : horasDecimal
       },
       "Observaciones": r.observaciones || "",
@@ -125,7 +125,10 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     "Cargo": "",
     "Fecha": "",
     "Motivo": "TOTAL",
-    "Horas deducidas": totalGeneral,
+    "Horas deducidas": {
+      formula: formulaSumaDuraciones(`F3:F${Math.max(3, 2 + filas.length)}`),
+      result: totalGeneral
+    },
     "Observaciones": ""
   };
   const textoOriginal = btn.textContent;
@@ -139,7 +142,10 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         filas,
         columnas: ["N°", "Empleado", "Cargo", "Fecha", "Motivo", "Horas deducidas", "Observaciones", "_HorasDecimal"],
         columnasOcultas: ["_HorasDecimal"],
-        formatos: { "Horas deducidas": "[h]:mm" },
+        formatos: {
+          "Horas deducidas": FORMATO_DURACION_EXCEL,
+          "_HorasDecimal": FORMATO_DURACION_EXCEL
+        },
         totalFila
       }],
       `Deducido_Salario_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`

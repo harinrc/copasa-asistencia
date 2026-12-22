@@ -5,7 +5,9 @@ import {
   collection, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, formatoDiasHoras, ordenarEmpleados, coincideBusqueda } from "./formato.js";
-import { exportarExcelBonito } from "./excel-export.js";
+import {
+  exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
+} from "./excel-export.js";
 
 let empleados = [];
 let registros = [];
@@ -165,33 +167,37 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const { desde, hasta } = getRangoFechas();
   if (!desde || !hasta) return alert("Elige un rango de fechas primero.");
   const fechas = listarFechas(desde, hasta);
+  const etiquetasFechas = etiquetasFechasExcel(fechas);
 
+  function letraColumna(numero) {
+    let letra = "";
+    while (numero > 0) {
+      const resto = (numero - 1) % 26;
+      letra = String.fromCharCode(65 + resto) + letra;
+      numero = Math.floor((numero - 1) / 26);
+    }
+    return letra;
+  }
+  const filaInicial = 3;
+  const primeraFechaColumna = 9;
+  const ultimaFechaColumna = primeraFechaColumna + fechas.length - 1;
+  const columnaGastadoOculta = ultimaFechaColumna + 1;
+  const columnaAjusteOculta = ultimaFechaColumna + 2;
   const filas = empleados.map((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
     const enPeriodo = propios.filter(r => r.fecha >= desde && r.fecha <= hasta);
     const saldoTotal = calcularBancoEmpleado(emp);
-    const filaExcel = indice + 2;
-    const primeraFechaColumna = 9;
-    const ultimaFechaColumna = primeraFechaColumna + fechas.length - 1;
-    function letraColumna(numero) {
-      let letra = "";
-      while (numero > 0) {
-        const resto = (numero - 1) % 26;
-        letra = String.fromCharCode(65 + resto) + letra;
-        numero = Math.floor((numero - 1) / 26);
-      }
-      return letra;
-    }
-    const columnaGastadoOculta = ultimaFechaColumna + 1;
+    const filaExcel = filaInicial + indice;
     const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + deduccionBanco(r), 0));
     const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
+    const saldoInicial = emp.saldoInicialHoras || 0;
     const fila = {
       "N°": indice + 1,
       "Empleado": emp.nombre,
       "Cargo": emp.cargo || "",
-      "Saldo inicial": emp.saldoInicialHoras || 0,
+      "Saldo inicial": saldoInicial,
       "Ganado periodo": {
-        formula: `=SUM(${letraColumna(primeraFechaColumna)}${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel})`,
+        formula: formulaSumaDuraciones(`${letraColumna(primeraFechaColumna)}${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel}`),
         result: ganadoPeriodo
       },
       "Gastado periodo": {
@@ -199,20 +205,22 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         result: gastadoPeriodo
       },
       "Saldo final": {
-        formula: `=D${filaExcel}+E${filaExcel}-F${filaExcel}`,
+        formula: `=ROUND((D${filaExcel}+E${filaExcel}-F${filaExcel}+${letraColumna(columnaAjusteOculta)}${filaExcel})*24,2)/24`,
         result: saldoTotal
       },
       "Días disponibles": formatoDiasHoras(saldoTotal),
-      "_GastadoPeriodo": gastadoPeriodo
+      "_GastadoPeriodo": gastadoPeriodo,
+      "_AjusteFueraPeriodo": round2(saldoTotal - (saldoInicial + ganadoPeriodo - gastadoPeriodo))
     };
-    fechas.forEach(f => {
+    fechas.forEach((f, indiceFecha) => {
+      const etiqueta = etiquetasFechas[indiceFecha];
       const reg = propios.find(r => r.fecha === f);
       if (!reg) {
-        fila[etiquetaFecha(f)] = 0;
+        fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
-        fila[etiquetaFecha(f)] = celdaAcumulado(reg).texto;
+        fila[etiqueta] = celdaAcumulado(reg).texto;
       } else {
-        fila[etiquetaFecha(f)] = gananciaBanco(reg);
+        fila[etiqueta] = gananciaBanco(reg);
       }
     });
     return fila;
@@ -220,16 +228,35 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const totalFila = {
     "N°": "",
     "Empleado": "TOTAL",
-    "Cargo": ""
+    "Cargo": "",
+    "Saldo inicial": round2(empleados.reduce((total, emp) => total + (emp.saldoInicialHoras || 0), 0)),
+    "Ganado periodo": {
+      formula: formulaSumaDuraciones(`E${filaInicial}:E${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
+      result: round2(filas.reduce((total, fila) => total + (fila["Ganado periodo"]?.result || 0), 0))
+    },
+    "Gastado periodo": {
+      formula: formulaSumaDuraciones(`F${filaInicial}:F${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
+      result: round2(filas.reduce((total, fila) => total + (fila["Gastado periodo"]?.result || 0), 0))
+    },
+    "Saldo final": {
+      formula: formulaSumaDuraciones(`G${filaInicial}:G${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
+      result: round2(filas.reduce((total, fila) => total + (fila["Saldo final"]?.result || 0), 0))
+    },
+    "Días disponibles": "",
+    "_GastadoPeriodo": "",
+    "_AjusteFueraPeriodo": round2(filas.reduce((total, fila) => total + fila._AjusteFueraPeriodo, 0))
   };
-  fechas.forEach(fecha => {
-    const totalDia = round2(registros
-      .filter(r => r.fecha === fecha)
-      .reduce((total, r) => total + gananciaBanco(r), 0));
-    totalFila[etiquetaFecha(fecha)] = totalDia;
+  fechas.forEach((fecha, indiceFecha) => {
+    const etiqueta = etiquetasFechas[indiceFecha];
+    const columna = primeraFechaColumna + indiceFecha;
+    const totalDia = round2(filas.reduce((total, fila) => (
+      total + (typeof fila[etiqueta] === "number" ? fila[etiqueta] : 0)
+    ), 0));
+    totalFila[etiqueta] = {
+      formula: formulaSumaDuraciones(`${letraColumna(columna)}${filaInicial}:${letraColumna(columna)}${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
+      result: totalDia
+    };
   });
-  const totalGeneral = round2(filas.reduce((total, fila) => total + (fila["Ganado periodo"]?.result || 0), 0));
-  totalFila["Ganado periodo"] = totalGeneral;
 
   const textoOriginal = btn.textContent;
   btn.disabled = true;
@@ -243,17 +270,20 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         columnas: [
           "N°", "Empleado", "Cargo", "Saldo inicial", "Ganado periodo",
           "Gastado periodo", "Saldo final", "Días disponibles",
-          ...fechas.map(etiquetaFecha),
-          "_GastadoPeriodo"
+          ...etiquetasFechas,
+          "_GastadoPeriodo", "_AjusteFueraPeriodo"
         ],
-        columnasOcultas: ["_GastadoPeriodo"],
+        columnasOcultas: ["_GastadoPeriodo", "_AjusteFueraPeriodo"],
         formatos: {
-          "Saldo inicial": "[h]:mm",
-          "Ganado periodo": "[h]:mm",
-          "Gastado periodo": "[h]:mm",
-          "Saldo final": "[h]:mm",
-          ...Object.fromEntries(fechas.map(f => [etiquetaFecha(f), "[h]:mm"]))
+          "Saldo inicial": FORMATO_DURACION_EXCEL,
+          "Ganado periodo": FORMATO_DURACION_EXCEL,
+          "Gastado periodo": FORMATO_DURACION_EXCEL,
+          "Saldo final": FORMATO_DURACION_EXCEL,
+          "_GastadoPeriodo": FORMATO_DURACION_EXCEL,
+          "_AjusteFueraPeriodo": FORMATO_DURACION_EXCEL,
+          ...Object.fromEntries(etiquetasFechas.map(etiqueta => [etiqueta, FORMATO_DURACION_EXCEL]))
         },
+        omitirCerosEnColumnas: etiquetasFechas,
         totalFila
       }],
       `Reporte_Control_Horas_Acumulado_${desde}_a_${hasta}.xlsx`

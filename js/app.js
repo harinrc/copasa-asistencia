@@ -7,7 +7,9 @@ import {
   getDocs, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, parseHHMM, formatoDiasHoras, fechaLocalHoy, formatoHora12, ordenarEmpleados, coincideBusqueda } from "./formato.js";
-import { exportarExcelBonito } from "./excel-export.js";
+import {
+  exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
+} from "./excel-export.js";
 
 let currentUser = null;
 let isAdmin = false;
@@ -25,11 +27,6 @@ const MESES_LARGOS = [
   "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
 ];
-const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-function etiquetaFecha(fechaStr) {
-  const [, mes, dia] = fechaStr.split("-").map(Number);
-  return `${dia}-${MESES_CORTOS[mes - 1]}`;
-}
 
 // Color de franja para cada tipo de día especial (igual estilo que el Excel original)
 const COLOR_TIPO_ESPECIAL = {
@@ -482,6 +479,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   // 08-09, etc.), con todos los colaboradores activos y el horario aplicado
   // por defecto cuando nadie editó nada ese día.
   const fechasPeriodo = listarFechas(desde, hasta);
+  const etiquetasFechasPeriodo = etiquetasFechasExcel(fechasPeriodo);
   const nombresUsados = new Set();
   const hojasPorDia = fechasPeriodo.map(fecha => {
     const filas = empleados.filter(e => e.activo !== false).map((emp, indice) => {
@@ -502,18 +500,16 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       // Registro normal guardado
       if (reg && reg.tipo === "normal") {
         function horaExcel(hhmm) {
-          if (!hhmm) return "—";
+          if (!hhmm) return "";
           const [hora, minuto] = hhmm.split(":").map(Number);
-          const fechaHora = new Date(1899, 11, 30, hora || 0, minuto || 0, 0);
-          fechaHora.setFullYear(1899);
-          return fechaHora;
+          return ((hora || 0) * 60 + (minuto || 0)) / 1440;
         }
 
         const filaExcel = indice + 3;
         const horarioDia = horarioEsperado(fecha);
-        let formulaLlegada = 0;
-        let formulaEntradaAntes = 0;
-        let formulaSalidaDespues = 0;
+        let formulaLlegada = { formula: '=""', result: "" };
+        let formulaEntradaAntes = { formula: '=""', result: "" };
+        let formulaSalidaDespues = { formula: '=""', result: "" };
         let formulaTotal = gananciaBanco(reg) - deduccionBanco(reg);
 
         if (horarioDia) {
@@ -522,33 +518,28 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           const horaEntradaFormula = `${entradaEsperada[0]},${entradaEsperada[1] || 0},0`;
           const horaSalidaFormula = `${salidaEsperada[0]},${salidaEsperada[1] || 0},0`;
           formulaLlegada = {
-            formula: `=IF(OR(C${filaExcel}="",C${filaExcel}>TIME(23,59,59)),0,MAX(0,(C${filaExcel}-TIME(${horaEntradaFormula}))*24))`,
-            result: reg.llegadaTardeHoras || 0
+            formula: `=IF(OR(D${filaExcel}="",D${filaExcel}<=TIME(${horaEntradaFormula})),"",ROUND((D${filaExcel}-TIME(${horaEntradaFormula}))*24,2)/24)`,
+            result: reg.llegadaTardeHoras || ""
           };
           formulaEntradaAntes = {
-            formula: `=IF(OR(C${filaExcel}="",C${filaExcel}>TIME(23,59,59)),0,MAX(0,(TIME(${horaEntradaFormula})-C${filaExcel})*24))`,
-            result: reg.horasAcumuladasEntrada || 0
+            formula: `=IF(OR(D${filaExcel}="",D${filaExcel}>=TIME(${horaEntradaFormula})),"",ROUND((TIME(${horaEntradaFormula})-D${filaExcel})*24,2)/24)`,
+            result: reg.horasAcumuladasEntrada || ""
           };
           formulaSalidaDespues = {
-            formula: `=IF(OR(D${filaExcel}="",D${filaExcel}>TIME(23,59,59)),0,MAX(0,(D${filaExcel}-TIME(${horaSalidaFormula}))*24))`,
-            result: reg.horasAcumuladasSalidas || 0
+            formula: `=IF(OR(E${filaExcel}="",E${filaExcel}<=TIME(${horaSalidaFormula})),"",ROUND((E${filaExcel}-TIME(${horaSalidaFormula}))*24,2)/24)`,
+            result: reg.horasAcumuladasSalidas || ""
           };
         } else {
-          formulaLlegada = { formula: "=0", result: reg.llegadaTardeHoras || 0 };
-          formulaEntradaAntes = { formula: "=0", result: reg.horasAcumuladasEntrada || 0 };
           formulaSalidaDespues = reg.modoDiaEspecial === "banco"
             ? {
-                formula: `=IF(OR(C${filaExcel}="",D${filaExcel}="",C${filaExcel}>TIME(23,59,59),D${filaExcel}>TIME(23,59,59)),0,(D${filaExcel}-C${filaExcel})*24)`,
-                result: reg.horasAcumuladasSalidas || 0
+                formula: `=IF(OR(D${filaExcel}="",E${filaExcel}=""),"",ROUND(MAX(0,E${filaExcel}-D${filaExcel})*24,2)/24)`,
+                result: reg.horasAcumuladasSalidas || ""
               }
-            : { formula: "=0", result: 0 };
+            : { formula: '=""', result: "" };
         }
 
         if (horarioDia && (reg.horasExtraPagadas || 0) > 0 && (reg.horasAcumuladasSalidas || 0) === 0) {
-          formulaSalidaDespues = {
-            formula: "=0",
-            result: 0
-          };
+          formulaSalidaDespues = { formula: '=""', result: "" };
         }
 
         return {
@@ -561,7 +552,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "HORAS ACUMULADAS ENTRADA": formulaEntradaAntes,
           "HORAS ACUMULADAS SALIDAS": formulaSalidaDespues,
           "Total": {
-            formula: `=F${filaExcel}+G${filaExcel}-${Number(deduccionBanco(reg))}`,
+            formula: `=G${filaExcel}+H${filaExcel}-${Number(deduccionBanco(reg)) / 24}`,
             result: formulaTotal
           },
           "Observaciones": reg.observaciones || "",
@@ -575,12 +566,12 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         "N°": indice + 1,
         "Cargo": emp.cargo || "",
         "Nombre": emp.nombre,
-        "Entrada": "—",
-        "Salida": "—",
-        "Llegada Tarde": "—",
-        "HORAS ACUMULADAS ENTRADA": "—",
-        "HORAS ACUMULADAS SALIDAS": "—",
-        "Total": "—",
+        "Entrada": "",
+        "Salida": "",
+        "Llegada Tarde": "",
+        "HORAS ACUMULADAS ENTRADA": "",
+        "HORAS ACUMULADAS SALIDAS": "",
+        "Total": "",
         "Observaciones": ""
       };
     });
@@ -594,13 +585,10 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     const titulo = `REPORTE DE ASISTENCIA ${Number(dia)} DE ${MESES_LARGOS[Number(mes) - 1]} DEL ${anio}.`;
     const totalDia = filas.reduce((total, fila) => {
       if (fila._especial) return total;
-      const empleado = empleados.find(e => e.nombre === fila.Nombre);
-      const reg = empleado ? registros.find(r => r.employeeId === empleado.id && r.fecha === fecha) : null;
-      if (!reg) return total;
-      total.entrada += reg.horasAcumuladasEntrada || 0;
-      total.salida += reg.horasAcumuladasSalidas || 0;
-      total.tarde += reg.llegadaTardeHoras || 0;
-      total.control += (reg.horasAcumuladasEntrada || 0) + (reg.horasAcumuladasSalidas || 0) - deduccionBanco(reg);
+      total.entrada += fila["HORAS ACUMULADAS ENTRADA"]?.result || 0;
+      total.salida += fila["HORAS ACUMULADAS SALIDAS"]?.result || 0;
+      total.tarde += fila["Llegada Tarde"]?.result || 0;
+      total.control += fila.Total?.result || 0;
       return total;
     }, { entrada: 0, salida: 0, tarde: 0, control: 0 });
     const totalFila = {
@@ -609,10 +597,22 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Nombre": "TOTAL DEL DÍA",
       "Entrada": "",
       "Salida": "",
-      "Llegada Tarde": totalDia.tarde,
-      "HORAS ACUMULADAS ENTRADA": totalDia.entrada,
-      "HORAS ACUMULADAS SALIDAS": totalDia.salida,
-      "Total": totalDia.control,
+      "Llegada Tarde": {
+        formula: formulaSumaDuraciones(`F3:F${Math.max(3, 2 + filas.length)}`),
+        result: totalDia.tarde
+      },
+      "HORAS ACUMULADAS ENTRADA": {
+        formula: formulaSumaDuraciones(`G3:G${Math.max(3, 2 + filas.length)}`),
+        result: totalDia.entrada
+      },
+      "HORAS ACUMULADAS SALIDAS": {
+        formula: formulaSumaDuraciones(`H3:H${Math.max(3, 2 + filas.length)}`),
+        result: totalDia.salida
+      },
+      "Total": {
+        formula: formulaSumaDuraciones(`I3:I${Math.max(3, 2 + filas.length)}`),
+        result: totalDia.control
+      },
       "Observaciones": ""
     };
 
@@ -626,11 +626,12 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       formatos: {
         "Entrada": "hh:mm AM/PM",
         "Salida": "hh:mm AM/PM",
-        "Llegada Tarde": "[h]:mm",
-        "HORAS ACUMULADAS ENTRADA": "[h]:mm",
-        "HORAS ACUMULADAS SALIDAS": "[h]:mm",
-        "Total": "[h]:mm"
+        "Llegada Tarde": FORMATO_DURACION_EXCEL,
+        "HORAS ACUMULADAS ENTRADA": FORMATO_DURACION_EXCEL,
+        "HORAS ACUMULADAS SALIDAS": FORMATO_DURACION_EXCEL,
+        "Total": FORMATO_DURACION_EXCEL
       },
+      omitirCerosEnColumnas: ["Llegada Tarde", "HORAS ACUMULADAS ENTRADA", "HORAS ACUMULADAS SALIDAS"],
       totalFila,
       filas
     };
@@ -670,52 +671,60 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     }
   }
 
+  function letraColumnaExcel(numero) {
+    let letra = "";
+    while (numero > 0) {
+      const resto = (numero - 1) % 26;
+      letra = String.fromCharCode(65 + resto) + letra;
+      numero = Math.floor((numero - 1) / 26);
+    }
+    return letra;
+  }
+  const filaInicialReportes = 3;
+  const primeraColumnaFechaAcumulado = 10;
+  const ultimaColumnaFechaAcumulado = primeraColumnaFechaAcumulado + fechasPeriodo.length - 1;
+  const primeraColumnaFechaDeducido = 4;
+  const ultimaColumnaFechaDeducido = primeraColumnaFechaDeducido + fechasPeriodo.length - 1;
+  const columnaAjusteFueraPeriodo = ultimaColumnaFechaAcumulado + 1;
   const filasBanco = empleados.map((emp, indice) => {
     const propios = enPeriodo.filter(r => r.employeeId === emp.id);
     const ganadoPeriodo = round2(propios.reduce((a, r) => a + gananciaBanco(r), 0));
     const gastadoPeriodo = round2(propios.reduce((a, r) => a + deduccionBanco(r), 0));
     const saldoFinal = calcularBancoEmpleado(emp);
-    const filaAcumuladoExcel = 15 + indice;
-    const filaDeducidoExcel = 5 + indice;
-    const ultimaColumnaAcumulado = 8 + fechasPeriodo.length;
-    const ultimaColumnaDeducido = 3 + fechasPeriodo.length;
-    function letraColumna(numero) {
-      let letra = "";
-      while (numero > 0) {
-        const resto = (numero - 1) % 26;
-        letra = String.fromCharCode(65 + resto) + letra;
-        numero = Math.floor((numero - 1) / 26);
-      }
-      return letra;
-    }
+    const filaExcel = filaInicialReportes + indice;
+    const ajusteFueraPeriodo = round2(
+      saldoFinal - ((emp.saldoInicialHoras || 0) + ganadoPeriodo - gastadoPeriodo)
+    );
     const fila = {
       "N°": indice + 1,
       "Empleado": emp.nombre,
       "Cargo": emp.cargo || "",
-      "Saldo inicial": formatoHHMM(emp.saldoInicialHoras || 0),
+      "Saldo inicial": emp.saldoInicialHoras || 0,
       "Ganado en periodo": {
-        formula: `=SUM(I${filaAcumuladoExcel}:${letraColumna(ultimaColumnaAcumulado)}${filaAcumuladoExcel})`,
+        formula: formulaSumaDuraciones(`${letraColumnaExcel(primeraColumnaFechaAcumulado)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaAcumulado)}${filaExcel}`),
         result: ganadoPeriodo
       },
       "Gastado en periodo": {
-        formula: `=SUM('Reporte de horas deducidos'!D${filaDeducidoExcel}:${letraColumna(ultimaColumnaDeducido)}${filaDeducidoExcel})`,
+        formula: formulaSumaDuraciones(`'Reporte de horas deducidos'!${letraColumnaExcel(primeraColumnaFechaDeducido)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaDeducido)}${filaExcel}`),
         result: gastadoPeriodo
       },
       "Saldo final": {
-        formula: `=${emp.saldoInicialHoras || 0}+E${filaAcumuladoExcel}-F${filaAcumuladoExcel}`,
+        formula: `=ROUND((D${filaExcel}+E${filaExcel}-F${filaExcel}+${letraColumnaExcel(columnaAjusteFueraPeriodo)}${filaExcel})*24,2)/24`,
         result: saldoFinal
       },
       "Días disponibles": formatoDiasHoras(saldoFinal),
-      "Días gozados en periodo": propios.filter(r => r.tipo === "a_cuenta_acumulado").length || ""
+      "Días gozados en periodo": propios.filter(r => r.tipo === "a_cuenta_acumulado").length || "",
+      "_AjusteFueraPeriodo": ajusteFueraPeriodo
     };
-    fechasPeriodo.forEach(f => {
+    fechasPeriodo.forEach((f, indiceFecha) => {
+      const etiqueta = etiquetasFechasPeriodo[indiceFecha];
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === f);
       if (!reg) {
-        fila[etiquetaFecha(f)] = 0;
+        fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
-        fila[etiquetaFecha(f)] = celdaAcumuladoTexto(reg);
+        fila[etiqueta] = celdaAcumuladoTexto(reg);
       } else {
-        fila[etiquetaFecha(f)] = gananciaBanco(reg);
+        fila[etiqueta] = gananciaBanco(reg);
       }
     });
     return fila;
@@ -723,17 +732,87 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
 
   const filasDeducidas = empleados.map((emp, indice) => {
     const fila = { "N°": indice + 1, "Empleado": emp.nombre, "Cargo": emp.cargo || "" };
-    fechasPeriodo.forEach(f => {
+    fechasPeriodo.forEach((f, indiceFecha) => {
+      const etiqueta = etiquetasFechasPeriodo[indiceFecha];
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === f);
       if (!reg) {
-        fila[etiquetaFecha(f)] = 0;
+        fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
-        fila[etiquetaFecha(f)] = celdaDeducidaTexto(reg);
+        fila[etiqueta] = celdaDeducidaTexto(reg);
       } else {
-        fila[etiquetaFecha(f)] = deduccionBanco(reg);
+        fila[etiqueta] = deduccionBanco(reg);
       }
     });
+      const filaExcel = filaInicialReportes + indice;
+      fila["Total periodo"] = {
+        formula: formulaSumaDuraciones(`${letraColumnaExcel(primeraColumnaFechaDeducido)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaDeducido)}${filaExcel}`),
+        result: round2(enPeriodo
+          .filter(r => r.employeeId === emp.id)
+          .reduce((total, r) => total + deduccionBanco(r), 0))
+      };
     return fila;
+  });
+
+  const ultimaFilaReportes = Math.max(filaInicialReportes, filaInicialReportes + empleados.length - 1);
+  const totalGanadoPeriodo = round2(filasBanco.reduce((total, fila) => total + fila["Ganado en periodo"].result, 0));
+  const totalGastadoPeriodo = round2(filasBanco.reduce((total, fila) => total + fila["Gastado en periodo"].result, 0));
+  const totalSaldoInicial = round2(empleados.reduce((total, emp) => total + (emp.saldoInicialHoras || 0), 0));
+  const totalSaldoFinal = round2(filasBanco.reduce((total, fila) => total + fila["Saldo final"].result, 0));
+  const totalAjusteFueraPeriodo = round2(filasBanco.reduce((total, fila) => total + fila._AjusteFueraPeriodo, 0));
+  const totalFilaBanco = {
+      "N°": "",
+      "Empleado": "TOTAL",
+      "Cargo": "",
+      "Saldo inicial": totalSaldoInicial,
+      "Ganado en periodo": {
+        formula: formulaSumaDuraciones(`E${filaInicialReportes}:E${ultimaFilaReportes}`),
+        result: totalGanadoPeriodo
+      },
+      "Gastado en periodo": {
+        formula: formulaSumaDuraciones(`F${filaInicialReportes}:F${ultimaFilaReportes}`),
+        result: totalGastadoPeriodo
+      },
+      "Saldo final": {
+        formula: formulaSumaDuraciones(`G${filaInicialReportes}:G${ultimaFilaReportes}`),
+        result: totalSaldoFinal
+      },
+      "Días disponibles": "",
+      "Días gozados en periodo": "",
+      "_AjusteFueraPeriodo": {
+        formula: `=SUM(${letraColumnaExcel(columnaAjusteFueraPeriodo)}${filaInicialReportes}:${letraColumnaExcel(columnaAjusteFueraPeriodo)}${ultimaFilaReportes})`,
+        result: totalAjusteFueraPeriodo
+      }
+  };
+  fechasPeriodo.forEach((fecha, indiceFecha) => {
+      const columna = primeraColumnaFechaAcumulado + indiceFecha;
+      const etiqueta = etiquetasFechasPeriodo[indiceFecha];
+      const totalDia = round2(filasBanco.reduce((total, fila) => (
+        total + (typeof fila[etiqueta] === "number" ? fila[etiqueta] : 0)
+      ), 0));
+      totalFilaBanco[etiqueta] = {
+        formula: formulaSumaDuraciones(`${letraColumnaExcel(columna)}${filaInicialReportes}:${letraColumnaExcel(columna)}${ultimaFilaReportes}`),
+        result: totalDia
+      };
+  });
+  const totalFilaDeducidas = {
+      "N°": "",
+      "Empleado": "TOTAL",
+      "Cargo": "",
+      "Total periodo": {
+        formula: formulaSumaDuraciones(`${letraColumnaExcel(ultimaColumnaFechaDeducido + 1)}${filaInicialReportes}:${letraColumnaExcel(ultimaColumnaFechaDeducido + 1)}${ultimaFilaReportes}`),
+        result: totalGastadoPeriodo
+      }
+  };
+  fechasPeriodo.forEach((fecha, indiceFecha) => {
+      const columna = primeraColumnaFechaDeducido + indiceFecha;
+      const etiqueta = etiquetasFechasPeriodo[indiceFecha];
+      const totalDia = round2(filasDeducidas.reduce((total, fila) => (
+        total + (typeof fila[etiqueta] === "number" ? fila[etiqueta] : 0)
+      ), 0));
+      totalFilaDeducidas[etiqueta] = {
+        formula: formulaSumaDuraciones(`${letraColumnaExcel(columna)}${filaInicialReportes}:${letraColumnaExcel(columna)}${ultimaFilaReportes}`),
+        result: totalDia
+      };
   });
 
   const nombreArchivo = `Reporte_Asistencia_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`;
@@ -743,8 +822,41 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   try {
     await exportarExcelBonito([
       ...hojasPorDia,
-      { nombre: "Reporte de Acumulado", titulo: `REPORTE DE CONTROL DE HORAS DEL ${desde} AL ${hasta}.`, filas: filasBanco, fechas: fechasPeriodo, colorPestana: "FF8F101F" },
-      { nombre: "Reporte de horas deducidos", titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`, filas: filasDeducidas, fechas: fechasPeriodo, colorPestana: "FFB71C1C" }
+      {
+        nombre: "Reporte de Acumulado",
+        titulo: `REPORTE DE CONTROL DE HORAS DEL ${desde} AL ${hasta}.`,
+        filas: filasBanco,
+        columnas: [
+          "N°", "Empleado", "Cargo", "Saldo inicial", "Ganado en periodo",
+          "Gastado en periodo", "Saldo final", "Días disponibles",
+          "Días gozados en periodo", ...etiquetasFechasPeriodo, "_AjusteFueraPeriodo"
+        ],
+        columnasOcultas: ["_AjusteFueraPeriodo"],
+        formatos: {
+          "Saldo inicial": FORMATO_DURACION_EXCEL,
+          "Ganado en periodo": FORMATO_DURACION_EXCEL,
+          "Gastado en periodo": FORMATO_DURACION_EXCEL,
+          "Saldo final": FORMATO_DURACION_EXCEL,
+          "_AjusteFueraPeriodo": FORMATO_DURACION_EXCEL,
+          ...Object.fromEntries(etiquetasFechasPeriodo.map(etiqueta => [etiqueta, FORMATO_DURACION_EXCEL]))
+        },
+        omitirCerosEnColumnas: etiquetasFechasPeriodo,
+        totalFila: totalFilaBanco,
+        colorPestana: "FF8F101F"
+      },
+      {
+        nombre: "Reporte de horas deducidos",
+        titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`,
+        filas: filasDeducidas,
+        columnas: ["N°", "Empleado", "Cargo", ...etiquetasFechasPeriodo, "Total periodo"],
+        formatos: {
+          "Total periodo": FORMATO_DURACION_EXCEL,
+          ...Object.fromEntries(etiquetasFechasPeriodo.map(etiqueta => [etiqueta, FORMATO_DURACION_EXCEL]))
+        },
+        omitirCerosEnColumnas: etiquetasFechasPeriodo,
+        totalFila: totalFilaDeducidas,
+        colorPestana: "FFB71C1C"
+      }
     ], nombreArchivo);
   } finally {
     btn.disabled = false;
