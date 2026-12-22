@@ -61,6 +61,14 @@ function etiquetaFecha(fechaStr) {
 }
 
 function round2(n) { return Math.round(n * 100) / 100; }
+function deduccionBanco(r) {
+  if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
+  if (r.tipo === "a_cuenta_acumulado") return 8;
+  if (r.coberturaTardanza === "acumulado") {
+    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
+  }
+  return 0;
+}
 
 function celdaDeducida(reg) {
   if (!reg) return { texto: "—", clase: "celda-vacia" };
@@ -70,8 +78,9 @@ function celdaDeducida(reg) {
     case "permiso": return { texto: "PERMISO AUTORIZADO", clase: "celda-especial" };
     case "vacaciones": return { texto: "VAC", clase: "celda-especial" };
     default: {
-      if ((reg.horasDeducidasBanco || 0) > 0) {
-        return { texto: formatoHHMM(reg.horasDeducidasBanco), clase: "celda-deduccion" };
+      const horas = deduccionBanco(reg);
+      if (horas > 0) {
+        return { texto: formatoHHMM(horas), clase: "celda-deduccion" };
       }
       return { texto: "—", clase: "celda-vacia" };
     }
@@ -96,7 +105,7 @@ function renderGrid() {
     .forEach((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
     const propiosPeriodo = propios.filter(r => r.fecha >= desde && r.fecha <= hasta);
-    const totalEmpleado = round2(propiosPeriodo.reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0));
+    const totalEmpleado = round2(propiosPeriodo.reduce((total, r) => total + deduccionBanco(r), 0));
     const celdas = fechas.map(f => {
       const reg = propios.find(r => r.fecha === f);
       const { texto, clase } = celdaDeducida(reg);
@@ -112,7 +121,7 @@ function renderGrid() {
   const totalesDia = fechas.map(fecha => {
     return registros
       .filter(r => r.fecha === fecha)
-      .reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0);
+      .reduce((total, r) => total + deduccionBanco(r), 0);
   });
   const totalGeneral = round2(totalesDia.reduce((total, horas) => total + horas, 0));
   const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
@@ -159,14 +168,14 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
         fila[etiquetaFecha(f)] = celdaDeducida(reg).texto;
       } else {
-        fila[etiquetaFecha(f)] = reg.horasDeducidasBanco || 0;
+        fila[etiquetaFecha(f)] = deduccionBanco(reg);
       }
     });
     fila["Total periodo"] = {
       formula: `=SUM(D${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel})`,
       result: round2(propios
         .filter(r => r.fecha >= desde && r.fecha <= hasta)
-        .reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0))
+        .reduce((total, r) => total + deduccionBanco(r), 0))
     };
     return fila;
   });
@@ -174,7 +183,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   fechas.forEach((fecha, indiceFecha) => {
     const totalDia = round2(registros
       .filter(r => r.fecha === fecha)
-      .reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0));
+      .reduce((total, r) => total + deduccionBanco(r), 0));
     totalFila[etiquetaFecha(fecha)] = totalDia;
   });
   const totalGeneral = round2(filas.reduce((total, fila) => total + (fila["Total periodo"]?.result || 0), 0));

@@ -323,6 +323,22 @@ document.getElementById("fecha-fin").addEventListener("change", () => { renderBa
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function gananciaBanco(r) { return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0); }
+function deduccionBanco(r) {
+  if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
+  if (r.tipo === "a_cuenta_acumulado") return 8;
+  if (r.coberturaTardanza === "acumulado") {
+    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
+  }
+  return 0;
+}
+function deduccionVacaciones(r) {
+  if ((r.horasDeducidasVacaciones || 0) > 0) return round2(r.horasDeducidasVacaciones);
+  if (r.tipo === "vacaciones") return 8;
+  if (r.coberturaTardanza === "vacaciones") {
+    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
+  }
+  return 0;
+}
 
 function calcularBancoEmpleado(emp) {
   const desdeMigracion = registros.filter(r =>
@@ -330,7 +346,7 @@ function calcularBancoEmpleado(emp) {
     (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
   );
   const ganadoTotal = desdeMigracion.reduce((a, r) => a + gananciaBanco(r), 0);
-  const gastadoTotal = desdeMigracion.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0);
+  const gastadoTotal = desdeMigracion.reduce((a, r) => a + deduccionBanco(r), 0);
   return round2((emp.saldoInicialHoras || 0) + ganadoTotal - gastadoTotal);
 }
 
@@ -349,7 +365,7 @@ function renderBanco() {
     .forEach((emp, indice) => {
     const propios = enPeriodo.filter(r => r.employeeId === emp.id);
     const ganadoPeriodo = round2(propios.reduce((a, r) => a + gananciaBanco(r), 0));
-    const gastadoPeriodo = round2(propios.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0));
+    const gastadoPeriodo = round2(propios.reduce((a, r) => a + deduccionBanco(r), 0));
     const saldoFinal = calcularBancoEmpleado(emp);
     const diasGozados = propios.filter(r => r.tipo === "a_cuenta_acumulado").length;
     ganadoGeneral = round2(ganadoGeneral + ganadoPeriodo);
@@ -392,14 +408,15 @@ function renderDeducidas() {
   const busquedaDeducidas = document.getElementById("buscar-deducidas")?.value || "";
   let totalBanco = 0;
   registrosFiltrados(desde, hasta)
-    .filter(r => (r.horasDeducidasBanco || 0) > 0)
+    .filter(r => deduccionBanco(r) > 0)
     .forEach((r, indice) => {
       const emp = empleados.find(e => e.id === r.employeeId);
       const nombre = emp ? emp.nombre : r.employeeNombre || "";
       const cargo = emp?.cargo || "";
       if (!coincideBusqueda(nombre, busquedaDeducidas) && !coincideBusqueda(cargo, busquedaDeducidas)) return;
-      totalBanco = round2(totalBanco + (r.horasDeducidasBanco || 0));
-      const textoBanco = formatoDiasHoras(r.horasDeducidasBanco || 0);
+      const horasBanco = deduccionBanco(r);
+      totalBanco = round2(totalBanco + horasBanco);
+      const textoBanco = formatoDiasHoras(horasBanco);
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>${indice + 1}</td>
@@ -421,13 +438,13 @@ function renderDeducidas() {
   const busquedaVacaciones = document.getElementById("buscar-vacaciones-horas")?.value || "";
   let totalVacaciones = 0;
   registrosFiltrados(desde, hasta)
-    .filter(r => (r.horasDeducidasVacaciones || 0) > 0)
+    .filter(r => deduccionVacaciones(r) > 0)
     .forEach((r, indice) => {
       const emp = empleados.find(e => e.id === r.employeeId);
       const nombre = emp ? emp.nombre : r.employeeNombre || "";
       const cargo = emp?.cargo || "";
       if (!coincideBusqueda(nombre, busquedaVacaciones) && !coincideBusqueda(cargo, busquedaVacaciones)) return;
-      const horasVac = r.tipo === "vacaciones" ? 8 : (r.horasDeducidasVacaciones || 0);
+      const horasVac = deduccionVacaciones(r);
       totalVacaciones = round2(totalVacaciones + horasVac);
       const textoVac = formatoDiasHoras(horasVac);
       const tr = document.createElement("tr");
@@ -496,7 +513,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         let formulaLlegada = 0;
         let formulaEntradaAntes = 0;
         let formulaSalidaDespues = 0;
-        let formulaTotal = gananciaBanco(reg) - (reg.horasDeducidasBanco || 0);
+        let formulaTotal = gananciaBanco(reg) - deduccionBanco(reg);
 
         if (horarioDia) {
           const entradaEsperada = horarioDia.entrada.split(":").map(Number);
@@ -543,7 +560,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "HORAS ACUMULADAS ENTRADA": formulaEntradaAntes,
           "HORAS ACUMULADAS SALIDAS": formulaSalidaDespues,
           "Total": {
-            formula: `=F${filaExcel}+G${filaExcel}-${Number(reg.horasDeducidasBanco || 0)}`,
+            formula: `=F${filaExcel}+G${filaExcel}-${Number(deduccionBanco(reg))}`,
             result: formulaTotal
           },
           "Observaciones": reg.observaciones || "",
@@ -582,7 +599,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       total.entrada += reg.horasAcumuladasEntrada || 0;
       total.salida += reg.horasAcumuladasSalidas || 0;
       total.tarde += reg.llegadaTardeHoras || 0;
-      total.control += (reg.horasAcumuladasEntrada || 0) + (reg.horasAcumuladasSalidas || 0) - (reg.horasDeducidasBanco || 0);
+      total.control += (reg.horasAcumuladasEntrada || 0) + (reg.horasAcumuladasSalidas || 0) - deduccionBanco(reg);
       return total;
     }, { entrada: 0, salida: 0, tarde: 0, control: 0 });
     const totalFila = {
@@ -643,8 +660,9 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       case "permiso": return "PERMISO AUTORIZADO";
       case "vacaciones": return "VAC";
       default: {
-        if ((reg.horasDeducidasBanco || 0) > 0) {
-          return formatoHHMM(reg.horasDeducidasBanco);
+        const horas = deduccionBanco(reg);
+        if (horas > 0) {
+          return formatoHHMM(horas);
         }
         return "—";
       }
@@ -654,7 +672,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const filasBanco = empleados.map((emp, indice) => {
     const propios = enPeriodo.filter(r => r.employeeId === emp.id);
     const ganadoPeriodo = round2(propios.reduce((a, r) => a + gananciaBanco(r), 0));
-    const gastadoPeriodo = round2(propios.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0));
+    const gastadoPeriodo = round2(propios.reduce((a, r) => a + deduccionBanco(r), 0));
     const saldoFinal = calcularBancoEmpleado(emp);
     const filaAcumuladoExcel = 15 + indice;
     const filaDeducidoExcel = 5 + indice;
@@ -711,7 +729,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
         fila[etiquetaFecha(f)] = celdaDeducidaTexto(reg);
       } else {
-        fila[etiquetaFecha(f)] = reg.horasDeducidasBanco || 0;
+        fila[etiquetaFecha(f)] = deduccionBanco(reg);
       }
     });
     return fila;

@@ -62,6 +62,14 @@ function etiquetaFecha(fechaStr) {
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function gananciaBanco(r) { return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0); }
+function deduccionBanco(r) {
+  if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
+  if (r.tipo === "a_cuenta_acumulado") return 8;
+  if (r.coberturaTardanza === "acumulado") {
+    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
+  }
+  return 0;
+}
 
 function celdaAcumulado(reg) {
   if (!reg) return { texto: "—", clase: "celda-vacia" };
@@ -84,7 +92,7 @@ function calcularBancoEmpleado(emp) {
     (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
   );
   const ganado = relevantes.reduce((a, r) => a + gananciaBanco(r), 0);
-  const gastado = relevantes.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0);
+  const gastado = relevantes.reduce((a, r) => a + deduccionBanco(r), 0);
   return round2((emp.saldoInicialHoras || 0) + ganado - gastado);
 }
 
@@ -108,7 +116,7 @@ function renderGrid() {
     const propios = registros.filter(r => r.employeeId === emp.id);
     const enPeriodo = propios.filter(r => r.fecha >= fechas[0] && r.fecha <= fechas[fechas.length - 1]);
     const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
-    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0));
+    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + deduccionBanco(r), 0));
     const saldoTotal = calcularBancoEmpleado(emp);
     const resumenHtml = `
       <td class="resumen">${formatoHHMM(emp.saldoInicialHoras || 0)}</td>
@@ -175,7 +183,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       return letra;
     }
     const columnaGastadoOculta = ultimaFechaColumna + 1;
-    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0));
+    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + deduccionBanco(r), 0));
     const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
     const fila = {
       "N°": indice + 1,
