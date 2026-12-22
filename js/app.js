@@ -552,7 +552,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "HORAS ACUMULADAS ENTRADA": formulaEntradaAntes,
           "HORAS ACUMULADAS SALIDAS": formulaSalidaDespues,
           "Total": {
-            formula: `=G${filaExcel}+H${filaExcel}-${Number(deduccionBanco(reg)) / 24}`,
+            formula: `=ROUND((SUM(G${filaExcel}:H${filaExcel})-${Number(deduccionBanco(reg)) / 24})*24,2)/24`,
             result: formulaTotal
           },
           "Observaciones": reg.observaciones || "",
