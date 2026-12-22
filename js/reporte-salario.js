@@ -85,7 +85,7 @@ function render() {
 
   const totalGeneral = round2(filasPeriodo().reduce((total, r) =>
     total + (r.tipo === "falta" ? 8 : (r.horasDeducidasSalario || 0)), 0));
-  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
     <tr>
       <td></td><td></td><td></td><td></td><td><strong>TOTAL</strong></td>

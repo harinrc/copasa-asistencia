@@ -143,7 +143,7 @@ function renderGrid() {
       .reduce((total, r) => total + gananciaBanco(r), 0);
   });
   const totalGeneral = round2(totalesDia.reduce((total, horas) => total + horas, 0));
-  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
     <tr>
       <td></td>

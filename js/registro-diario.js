@@ -384,7 +384,7 @@ function renderRegistroDiario() {
     return total;
   }, { llegadaTarde: 0, salidaTemprano: 0, entrada: 0, salida: 0, control: 0 });
   const tabla = document.getElementById("tabla-registro-diario");
-  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
     <tr>
       <td></td><td></td><td><strong>TOTAL DEL DÍA</strong></td><td></td><td></td><td></td>

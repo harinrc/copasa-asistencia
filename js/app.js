@@ -387,7 +387,7 @@ function renderBanco() {
     tbody.appendChild(tr);
   });
   const tabla = document.getElementById("tabla-banco");
-  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
     <tr>
       <td></td><td><strong>TOTAL</strong></td><td></td>
@@ -429,7 +429,7 @@ function renderDeducidas() {
       tbody.appendChild(tr);
     });
   const tablaBanco = document.getElementById("tabla-deducidas");
-  const tfootBanco = tablaBanco.querySelector("tfoot") || tablaBanco.createTFOOT();
+  const tfootBanco = tablaBanco.querySelector("tfoot") || tablaBanco.createTFoot();
   tfootBanco.innerHTML = `
     <tr><td></td><td><strong>TOTAL</strong></td><td></td><td></td>
     <td>${formatoHHMM(totalBanco)}</td><td></td></tr>`;
@@ -459,7 +459,7 @@ function renderDeducidas() {
       tbodyVac.appendChild(tr);
     });
   const tablaVacaciones = document.getElementById("tabla-vacaciones-horas");
-  const tfootVacaciones = tablaVacaciones.querySelector("tfoot") || tablaVacaciones.createTFOOT();
+  const tfootVacaciones = tablaVacaciones.querySelector("tfoot") || tablaVacaciones.createTFoot();
   tfootVacaciones.innerHTML = `
     <tr><td></td><td><strong>TOTAL</strong></td><td></td><td></td>
     <td>${formatoHHMM(totalVacaciones)}</td><td></td></tr>`;
