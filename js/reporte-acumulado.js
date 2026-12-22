@@ -141,19 +141,50 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     const propios = registros.filter(r => r.employeeId === emp.id);
     const enPeriodo = propios.filter(r => r.fecha >= desde && r.fecha <= hasta);
     const saldoTotal = calcularBancoEmpleado(emp);
+    const filaExcel = indice + 2;
+    const primeraFechaColumna = 9;
+    const ultimaFechaColumna = primeraFechaColumna + fechas.length - 1;
+    function letraColumna(numero) {
+      let letra = "";
+      while (numero > 0) {
+        const resto = (numero - 1) % 26;
+        letra = String.fromCharCode(65 + resto) + letra;
+        numero = Math.floor((numero - 1) / 26);
+      }
+      return letra;
+    }
+    const columnaGastadoOculta = ultimaFechaColumna + 1;
+    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0));
+    const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
     const fila = {
       "N°": indice + 1,
       "Empleado": emp.nombre,
       "Cargo": emp.cargo || "",
-      "Saldo inicial": formatoHHMM(emp.saldoInicialHoras || 0),
-      "Ganado periodo": formatoHHMM(round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0))),
-      "Gastado periodo": formatoHHMM(round2(enPeriodo.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0))),
-      "Saldo final": formatoHHMM(saldoTotal),
-      "Días disponibles": formatoDiasHoras(saldoTotal)
+      "Saldo inicial": emp.saldoInicialHoras || 0,
+      "Ganado periodo": {
+        formula: `=SUM(${letraColumna(primeraFechaColumna)}${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel})`,
+        result: ganadoPeriodo
+      },
+      "Gastado periodo": {
+        formula: `=${letraColumna(columnaGastadoOculta)}${filaExcel}`,
+        result: gastadoPeriodo
+      },
+      "Saldo final": {
+        formula: `=D${filaExcel}+E${filaExcel}-F${filaExcel}`,
+        result: saldoTotal
+      },
+      "Días disponibles": formatoDiasHoras(saldoTotal),
+      "_GastadoPeriodo": gastadoPeriodo
     };
     fechas.forEach(f => {
       const reg = propios.find(r => r.fecha === f);
-      fila[etiquetaFecha(f)] = celdaAcumulado(reg).texto;
+      if (!reg) {
+        fila[etiquetaFecha(f)] = 0;
+      } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
+        fila[etiquetaFecha(f)] = celdaAcumulado(reg).texto;
+      } else {
+        fila[etiquetaFecha(f)] = gananciaBanco(reg);
+      }
     });
     return fila;
   });
@@ -163,7 +194,25 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   btn.textContent = "Generando...";
   try {
     await exportarExcelBonito(
-      [{ nombre: "Control de horas - Acumulado", titulo: `REPORTE DE HORAS ACUMULADAS DEL ${desde} AL ${hasta}.`, filas }],
+      [{
+        nombre: "Control de horas - Acumulado",
+        titulo: `REPORTE DE HORAS ACUMULADAS DEL ${desde} AL ${hasta}.`,
+        filas,
+        columnas: [
+          "N°", "Empleado", "Cargo", "Saldo inicial", "Ganado periodo",
+          "Gastado periodo", "Saldo final", "Días disponibles",
+          ...fechas.map(etiquetaFecha),
+          "_GastadoPeriodo"
+        ],
+        columnasOcultas: ["_GastadoPeriodo"],
+        formatos: {
+          "Saldo inicial": "[h]:mm",
+          "Ganado periodo": "[h]:mm",
+          "Gastado periodo": "[h]:mm",
+          "Saldo final": "[h]:mm",
+          ...Object.fromEntries(fechas.map(f => [etiquetaFecha(f), "[h]:mm"]))
+        }
+      }],
       `Reporte_Control_Horas_Acumulado_${desde}_a_${hasta}.xlsx`
     );
   } finally {

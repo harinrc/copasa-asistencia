@@ -87,14 +87,22 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const { desde, hasta } = getRangoFechas();
   const filas = filasPeriodo().map((r, indice) => {
     const emp = empleados.find(e => e.id === r.employeeId);
+    const filaExcel = indice + 2;
+    const horasDecimal = r.tipo === "falta"
+      ? 8
+      : (r.horasDeducidasSalario || 0);
     return {
       "N°": indice + 1,
       "Empleado": emp ? emp.nombre : r.employeeNombre || "",
       "Cargo": emp?.cargo || "",
       "Fecha": r.fecha,
       "Motivo": motivo(r),
-      "Horas deducidas": r.tipo === "falta" ? "1 día" : formatoHHMM(r.horasDeducidasSalario || 0),
-      "Observaciones": r.observaciones || ""
+      "Horas deducidas": {
+        formula: `=IF(E${filaExcel}="Falta injustificada",8,H${filaExcel})`,
+        result: r.tipo === "falta" ? 8 : horasDecimal
+      },
+      "Observaciones": r.observaciones || "",
+      "_HorasDecimal": horasDecimal
     };
   });
   const textoOriginal = btn.textContent;
@@ -102,7 +110,14 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   btn.textContent = "Generando...";
   try {
     await exportarExcelBonito(
-      [{ nombre: "Deducido a salario", titulo: `DEDUCIDO A CUENTA DE SALARIO DEL ${desde || "inicio"} AL ${hasta || "hoy"}.`, filas }],
+      [{
+        nombre: "Deducido a salario",
+        titulo: `DEDUCIDO A CUENTA DE SALARIO DEL ${desde || "inicio"} AL ${hasta || "hoy"}.`,
+        filas,
+        columnas: ["N°", "Empleado", "Cargo", "Fecha", "Motivo", "Horas deducidas", "Observaciones", "_HorasDecimal"],
+        columnasOcultas: ["_HorasDecimal"],
+        formatos: { "Horas deducidas": "[h]:mm" }
+      }],
       `Deducido_Salario_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`
     );
   } finally {

@@ -60,6 +60,8 @@ function etiquetaFecha(fechaStr) {
   return `${dia}-${MESES_CORTOS[mes - 1]}`;
 }
 
+function round2(n) { return Math.round(n * 100) / 100; }
+
 function celdaDeducida(reg) {
   if (!reg) return { texto: "—", clase: "celda-vacia" };
   switch (reg.tipo) {
@@ -116,11 +118,38 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
 
   const filas = empleados.map((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
-    const fila = { "N°": indice + 1, "Empleado": emp.nombre, "Cargo": emp.cargo || "" };
+    const filaExcel = indice + 2;
+    const ultimaFechaColumna = 3 + fechas.length;
+    function letraColumna(numero) {
+      let letra = "";
+      while (numero > 0) {
+        const resto = (numero - 1) % 26;
+        letra = String.fromCharCode(65 + resto) + letra;
+        numero = Math.floor((numero - 1) / 26);
+      }
+      return letra;
+    }
+    const fila = {
+      "N°": indice + 1,
+      "Empleado": emp.nombre,
+      "Cargo": emp.cargo || ""
+    };
     fechas.forEach(f => {
       const reg = propios.find(r => r.fecha === f);
-      fila[etiquetaFecha(f)] = celdaDeducida(reg).texto;
+      if (!reg) {
+        fila[etiquetaFecha(f)] = 0;
+      } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
+        fila[etiquetaFecha(f)] = celdaDeducida(reg).texto;
+      } else {
+        fila[etiquetaFecha(f)] = reg.horasDeducidasBanco || 0;
+      }
     });
+    fila["Total periodo"] = {
+      formula: `=SUM(D${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel})`,
+      result: round2(propios
+        .filter(r => r.fecha >= desde && r.fecha <= hasta)
+        .reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0))
+    };
     return fila;
   });
 
@@ -129,7 +158,20 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   btn.textContent = "Generando...";
   try {
     await exportarExcelBonito(
-      [{ nombre: "Control de horas - Deducido", titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`, filas }],
+      [{
+        nombre: "Control de horas - Deducido",
+        titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`,
+        filas,
+        columnas: [
+          "N°", "Empleado", "Cargo",
+          ...fechas.map(etiquetaFecha),
+          "Total periodo"
+        ],
+        formatos: {
+          "Total periodo": "[h]:mm",
+          ...Object.fromEntries(fechas.map(f => [etiquetaFecha(f), "[h]:mm"]))
+        }
+      }],
       `Reporte_Control_Horas_Deducido_${desde}_a_${hasta}.xlsx`
     );
   } finally {

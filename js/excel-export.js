@@ -162,6 +162,13 @@ function escribirFilaDiaria(ws, datos, numero, plantillaFila) {
     celda.border = { top: borde, left: borde, bottom: borde, right: borde };
     celda.fill = rellenoNormal;
   }
+  // Entrada y salida quedan como valores de hora reales; las diferencias
+  // visibles usan formatos de horas y pueden contener fórmulas recalculables.
+  filaExcel.getCell(3).numFmt = "hh:mm AM/PM";
+  filaExcel.getCell(4).numFmt = "hh:mm AM/PM";
+  for (let columna = 5; columna <= 8; columna++) {
+    filaExcel.getCell(columna).numFmt = "[h]:mm";
+  }
   if (datos._especial) {
     ws.mergeCells(rangoFusionado);
     const especial = filaExcel.getCell(3);
@@ -188,7 +195,9 @@ async function exportarConPlantilla(hojas, nombreArchivo) {
   const respuesta = await fetch(encodeURI(NOMBRE_PLANTILLA));
   if (!respuesta.ok) throw new Error("No se pudo cargar la plantilla de Excel original.");
   const wb = new ExcelJS.Workbook();
+  wb.calcProperties.fullCalcOnLoad = true;
   await wb.xlsx.load(await respuesta.arrayBuffer());
+  wb.calcProperties.fullCalcOnLoad = true;
 
   const hojasDiarias = hojas.filter((hoja) => /^\d{2}-\d{2}$/.test(hoja.nombre));
   const machote = wb.getWorksheet("MACHOTE");
@@ -268,9 +277,9 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
         datos.Empleado,
         datos.Cargo,
         datos["Días disponibles"],
-        "",
-        "",
-        datos["Saldo final"] || datos["Ganado en periodo"] || "",
+        datos["Ganado en periodo"] || datos["Ganado periodo"] || "",
+        datos["Gastado en periodo"] || datos["Gastado periodo"] || "",
+        datos["Saldo final"] || "",
         ...fechas.map((fecha) => datos[etiquetaFechaExportacion(fecha)])
       ];
     } else {
@@ -279,6 +288,18 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
     valores.forEach((valor, columna) => {
       fila.getCell(columna + 1).value = valor ?? "";
     });
+    if (tipo === "acumulado") {
+      fila.getCell(5).numFmt = "[h]:mm";
+      fila.getCell(6).numFmt = "[h]:mm";
+      fila.getCell(7).numFmt = "[h]:mm";
+      for (let columna = 9; columna <= 8 + fechas.length; columna++) {
+        fila.getCell(columna).numFmt = "[h]:mm";
+      }
+    } else {
+      for (let columna = 4; columna <= 3 + fechas.length; columna++) {
+        fila.getCell(columna).numFmt = "[h]:mm";
+      }
+    }
   });
 }
 
@@ -312,12 +333,13 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "COPASA";
   wb.created = new Date();
+  wb.calcProperties.fullCalcOnLoad = true;
 
   hojas.forEach((hoja) => {
     const { nombre, titulo } = hoja;
     const filas = hoja.filas && hoja.filas.length ? hoja.filas : [{ "Sin datos": "Sin registros en este periodo" }];
     const filaModelo = filas.find((f) => !f._especial) || filas[0];
-    const columnas = hoja.columnas || Object.keys(filaModelo).filter((k) => k !== "_especial");
+    const columnas = hoja.columnas || Object.keys(filaModelo).filter((k) => k !== "_especial" && !k.startsWith("_"));
     const especialDesde = hoja.especialDesde ?? 2;
 
     const ws = wb.addWorksheet(nombre.slice(0, 31), {
@@ -327,7 +349,8 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
 
     ws.columns = columnas.map((c, indice) => ({
       key: c,
-      width: hoja.anchos?.[indice] ?? Math.min(Math.max(c.length, ...filas.map((f) => String(f[c] ?? "").length)) + 4, 44)
+      width: hoja.anchos?.[indice] ?? Math.min(Math.max(c.length, ...filas.map((f) => String(f[c]?.result ?? f[c] ?? "").length)) + 4, 44),
+      hidden: hoja.columnasOcultas?.includes(c) || false
     }));
 
     let filaActual = 1;
@@ -393,6 +416,7 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
         columnas.forEach((c, i) => {
           const cell = filaExcel.getCell(i + 1);
           cell.value = fila[c] ?? "";
+          if (hoja.formatos?.[c]) cell.numFmt = hoja.formatos[c];
           cell.font = { size: 11 };
           cell.border = bordeSegunPosicion({ abajo: esUltimaFila, izquierda: i === 0, derecha: i === ultimaColumna });
           cell.alignment = { vertical: "middle", horizontal: "center" };
