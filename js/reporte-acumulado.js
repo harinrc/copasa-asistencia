@@ -201,11 +201,11 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         result: ganadoPeriodo
       },
       "Gastado periodo": {
-        formula: `=${letraColumna(columnaGastadoOculta)}${filaExcel}`,
+        formula: `${letraColumna(columnaGastadoOculta)}${filaExcel}`,
         result: gastadoPeriodo
       },
       "Saldo final": {
-        formula: `=ROUND((D${filaExcel}+E${filaExcel}-F${filaExcel}+${letraColumna(columnaAjusteOculta)}${filaExcel})*24,2)/24`,
+        formula: `ROUND((D${filaExcel}+E${filaExcel}-F${filaExcel}+${letraColumna(columnaAjusteOculta)}${filaExcel})*24,2)/24`,
         result: saldoTotal
       },
       "Días disponibles": formatoDiasHoras(saldoTotal),

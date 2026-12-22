@@ -15,8 +15,12 @@ const FORMATO_HORAS_EXCEL = FORMATO_DURACION_EXCEL;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS_SEMANA = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
 
+function normalizarFormulaExcel(formula) {
+  return String(formula).replace(/^=/, "");
+}
+
 export function formulaSumaDuraciones(rango) {
-  return `=ROUND(SUM(${rango})*24,2)/24`;
+  return `ROUND(SUM(${rango})*24,2)/24`;
 }
 
 export function etiquetasFechasExcel(fechas) {
@@ -39,7 +43,7 @@ function normalizarValorExcel(valor, formato, omitirCero = false) {
 
   if (valor && typeof valor === "object" && valor.formula) {
     const resultado = omitirCero && valor.result === 0 ? "" : convertirHoras(valor.result);
-    return { formula: valor.formula, result: resultado };
+    return { formula: normalizarFormulaExcel(valor.formula), result: resultado };
   }
   if (esDuracion && typeof valor === "number") {
     if (omitirCero && valor === 0) return "";
@@ -363,7 +367,7 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
     valores.forEach((valor, columna) => {
       const celda = fila.getCell(columna + 1);
       if (valor && typeof valor === "object" && valor.formula) {
-        celda.value = { formula: valor.formula, result: valor.result };
+        celda.value = { formula: normalizarFormulaExcel(valor.formula), result: valor.result };
       } else {
         celda.value = valor ?? "";
       }
@@ -392,7 +396,7 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
       for (let columna = 9; columna <= ultimaColumna; columna++) {
         const letra = ws.getColumn(columna).letter;
         filaTotal.getCell(columna).value = {
-          formula: `=SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
+          formula: `SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
           result: null
         };
         filaTotal.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;
@@ -402,7 +406,7 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
       for (let columna = 4; columna <= ultimaColumna; columna++) {
         const letra = ws.getColumn(columna).letter;
         filaTotal.getCell(columna).value = {
-          formula: `=SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
+          formula: `SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
           result: null
         };
         filaTotal.getCell(columna).numFmt = FORMATO_HORAS_EXCEL;

@@ -110,7 +110,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Fecha": r.fecha,
       "Motivo": motivo(r),
       "Horas deducidas": {
-        formula: `=IF(E${filaExcel}="Falta injustificada",8/24,H${filaExcel})`,
+        formula: `IF(E${filaExcel}="Falta injustificada",8/24,H${filaExcel})`,
         result: r.tipo === "falta" ? 8 : horasDecimal
       },
       "Observaciones": r.observaciones || "",

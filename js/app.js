@@ -507,9 +507,9 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
 
         const filaExcel = indice + 3;
         const horarioDia = horarioEsperado(fecha);
-        let formulaLlegada = { formula: '=""', result: "" };
-        let formulaEntradaAntes = { formula: '=""', result: "" };
-        let formulaSalidaDespues = { formula: '=""', result: "" };
+        let formulaLlegada = { formula: '""', result: "" };
+        let formulaEntradaAntes = { formula: '""', result: "" };
+        let formulaSalidaDespues = { formula: '""', result: "" };
         let formulaTotal = gananciaBanco(reg) - deduccionBanco(reg);
 
         if (horarioDia) {
@@ -518,28 +518,28 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           const horaEntradaFormula = `${entradaEsperada[0]},${entradaEsperada[1] || 0},0`;
           const horaSalidaFormula = `${salidaEsperada[0]},${salidaEsperada[1] || 0},0`;
           formulaLlegada = {
-            formula: `=IF(OR(D${filaExcel}="",D${filaExcel}<=TIME(${horaEntradaFormula})),"",ROUND((D${filaExcel}-TIME(${horaEntradaFormula}))*24,2)/24)`,
+            formula: `IF(OR(D${filaExcel}="",D${filaExcel}<=TIME(${horaEntradaFormula})),"",ROUND((D${filaExcel}-TIME(${horaEntradaFormula}))*24,2)/24)`,
             result: reg.llegadaTardeHoras || ""
           };
           formulaEntradaAntes = {
-            formula: `=IF(OR(D${filaExcel}="",D${filaExcel}>=TIME(${horaEntradaFormula})),"",ROUND((TIME(${horaEntradaFormula})-D${filaExcel})*24,2)/24)`,
+            formula: `IF(OR(D${filaExcel}="",D${filaExcel}>=TIME(${horaEntradaFormula})),"",ROUND((TIME(${horaEntradaFormula})-D${filaExcel})*24,2)/24)`,
             result: reg.horasAcumuladasEntrada || ""
           };
           formulaSalidaDespues = {
-            formula: `=IF(OR(E${filaExcel}="",E${filaExcel}<=TIME(${horaSalidaFormula})),"",ROUND((E${filaExcel}-TIME(${horaSalidaFormula}))*24,2)/24)`,
+            formula: `IF(OR(E${filaExcel}="",E${filaExcel}<=TIME(${horaSalidaFormula})),"",ROUND((E${filaExcel}-TIME(${horaSalidaFormula}))*24,2)/24)`,
             result: reg.horasAcumuladasSalidas || ""
           };
         } else {
           formulaSalidaDespues = reg.modoDiaEspecial === "banco"
             ? {
-                formula: `=IF(OR(D${filaExcel}="",E${filaExcel}=""),"",ROUND(MAX(0,E${filaExcel}-D${filaExcel})*24,2)/24)`,
+                formula: `IF(OR(D${filaExcel}="",E${filaExcel}=""),"",ROUND(MAX(0,E${filaExcel}-D${filaExcel})*24,2)/24)`,
                 result: reg.horasAcumuladasSalidas || ""
               }
-            : { formula: '=""', result: "" };
+            : { formula: '""', result: "" };
         }
 
         if (horarioDia && (reg.horasExtraPagadas || 0) > 0 && (reg.horasAcumuladasSalidas || 0) === 0) {
-          formulaSalidaDespues = { formula: '=""', result: "" };
+          formulaSalidaDespues = { formula: '""', result: "" };
         }
 
         return {
@@ -552,7 +552,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "HORAS ACUMULADAS ENTRADA": formulaEntradaAntes,
           "HORAS ACUMULADAS SALIDAS": formulaSalidaDespues,
           "Total": {
-            formula: `=ROUND((SUM(G${filaExcel}:H${filaExcel})-${Number(deduccionBanco(reg)) / 24})*24,2)/24`,
+            formula: `ROUND((SUM(G${filaExcel}:H${filaExcel})-${Number(deduccionBanco(reg)) / 24})*24,2)/24`,
             result: formulaTotal
           },
           "Observaciones": reg.observaciones || "",
@@ -709,7 +709,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         result: gastadoPeriodo
       },
       "Saldo final": {
-        formula: `=ROUND((D${filaExcel}+E${filaExcel}-F${filaExcel}+${letraColumnaExcel(columnaAjusteFueraPeriodo)}${filaExcel})*24,2)/24`,
+        formula: `ROUND((D${filaExcel}+E${filaExcel}-F${filaExcel}+${letraColumnaExcel(columnaAjusteFueraPeriodo)}${filaExcel})*24,2)/24`,
         result: saldoFinal
       },
       "Días disponibles": formatoDiasHoras(saldoFinal),
@@ -779,7 +779,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Días disponibles": "",
       "Días gozados en periodo": "",
       "_AjusteFueraPeriodo": {
-        formula: `=SUM(${letraColumnaExcel(columnaAjusteFueraPeriodo)}${filaInicialReportes}:${letraColumnaExcel(columnaAjusteFueraPeriodo)}${ultimaFilaReportes})`,
+        formula: `SUM(${letraColumnaExcel(columnaAjusteFueraPeriodo)}${filaInicialReportes}:${letraColumnaExcel(columnaAjusteFueraPeriodo)}${ultimaFilaReportes})`,
         result: totalAjusteFueraPeriodo
       }
   };
