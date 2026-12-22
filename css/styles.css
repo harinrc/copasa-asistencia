@@ -55,7 +55,7 @@ body {
   position: absolute;
   inset: 0;
   background-size: cover;
-  background-position: center;
+  background-position: left center;
   opacity: 0;
   will-change: opacity, transform;
   transition: opacity 2s ease-in-out;
@@ -73,9 +73,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background:
-    radial-gradient(ellipse 70% 90% at 20% 50%, rgba(90, 8, 18, 0.82), transparent 70%),
-    linear-gradient(200deg, rgba(143, 16, 31, 0.55) 0%, rgba(214, 40, 57, 0.15) 55%, rgba(0, 0, 0, 0.35) 100%);
+  background: rgba(17, 24, 39, 0.08);
 }
 
 .auth-card {
@@ -764,22 +762,10 @@ body > #btn-instalar-app {
 /* ---------- Acceso renovado ---------- */
 .auth-body {
   min-height: 100svh;
+  justify-content: center;
   padding: 2rem 1rem;
-  background:
-    radial-gradient(ellipse at 12% 85%, rgba(245, 113, 124, 0.28), transparent 33rem),
-    radial-gradient(ellipse at 90% 8%, rgba(244, 180, 0, 0.14), transparent 24rem),
-    linear-gradient(135deg, #72101e 0%, #a8172a 48%, #d62839 100%);
+  background: #e5e7eb;
 }
-.auth-body::before {
-  position: fixed;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
-  background-size: 24px 24px;
-  content: "";
-  opacity: 0.22;
-  pointer-events: none;
-}
-.auth-slideshow { display: none; }
 .auth-card {
   width: min(100%, 440px);
   padding: 2.4rem 2.5rem 2rem;
@@ -908,13 +894,6 @@ body > #btn-instalar-app {
   background: #202b3b;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
 }
-:root[data-theme="dark"] .data-table tbody tr:hover td,
-:root[data-theme="dark"] .grid-table tbody tr:hover td,
-:root[data-theme="dark"] .grid-table tbody tr:hover td:nth-child(1),
-:root[data-theme="dark"] .grid-table tbody tr:hover td:nth-child(2),
-:root[data-theme="dark"] .grid-table tbody tr:hover td:nth-child(3) {
-  background-color: #33242c;
-}
 :root[data-theme="dark"] .data-table tbody tr.fila-activa td,
 :root[data-theme="dark"] .grid-table tbody tr.fila-activa td,
 :root[data-theme="dark"] .grid-table tbody tr.fila-activa td:nth-child(1),
@@ -937,6 +916,15 @@ body > #btn-instalar-app {
 :root[data-theme="dark"] .grid-table td.celda-normal { color: #e8edf5; }
 :root[data-theme="dark"] .grid-table td.celda-vacia { color: #64748b; }
 :root[data-theme="dark"] .grid-table td.resumen { background: #202b3b; }
+:root[data-theme="dark"] .data-table tbody tr:hover,
+:root[data-theme="dark"] .data-table tbody tr:hover td,
+:root[data-theme="dark"] .grid-table tbody tr:hover,
+:root[data-theme="dark"] .grid-table tbody tr:hover td,
+:root[data-theme="dark"] .grid-table tbody tr:hover td:nth-child(1),
+:root[data-theme="dark"] .grid-table tbody tr:hover td:nth-child(2),
+:root[data-theme="dark"] .grid-table tbody tr:hover td:nth-child(3) {
+  background-color: #33242c;
+}
 :root[data-theme="dark"] .grid-table tfoot td,
 :root[data-theme="dark"] .data-table tfoot td {
   border-color: #71303a;
@@ -947,10 +935,7 @@ body > #btn-instalar-app {
 :root[data-theme="dark"] .grid-table tfoot td:nth-child(2),
 :root[data-theme="dark"] .grid-table tfoot td:nth-child(3) { background: #351d26; }
 :root[data-theme="dark"] .auth-body {
-  background:
-    radial-gradient(ellipse at 12% 85%, rgba(214, 40, 57, 0.24), transparent 33rem),
-    radial-gradient(ellipse at 90% 8%, rgba(244, 180, 0, 0.08), transparent 24rem),
-    linear-gradient(135deg, #090e17 0%, #171c2a 50%, #351520 100%);
+  background: #0d1420;
 }
 :root[data-theme="dark"] .auth-card {
   border-color: #344052;
@@ -994,6 +979,7 @@ body > #btn-instalar-app {
 }
 
 @media (max-width: 768px) {
+  .auth-body { justify-content: center; padding: 2rem 1.25rem; }
   .topbar { align-items: center; gap: 0.55rem; }
   .topbar-brand { flex: 1 1 55%; }
   .topbar-user {

@@ -1,12 +1,15 @@
 // Service worker mínimo: necesario para que el navegador considere la app
 // "instalable" (PWA). Usa red primero y solo cae al caché si no hay
 // conexión, para que siempre se vea la versión más reciente cuando hay internet.
-const CACHE_NAME = "copasa-shell-v12";
+const CACHE_NAME = "copasa-shell-v13";
 const ARCHIVOS_BASE = [
   "./login.html",
   "./dashboard.html",
   "./js/theme.js",
+  "./js/login-slideshow.js",
   "./css/styles.css",
+  "./img/banner-1.jpg",
+  "./img/banner-2.webp",
   "./img/icon-192.png",
   "./img/icon-512.png"
 ];
