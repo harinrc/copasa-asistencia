@@ -10,7 +10,7 @@ const COLOR_FRANJA = "FFF6F6F6";     // gris muy claro para filas pares
 const COLOR_BORDE = "FFDDDDDD";
 const COLOR_TITULO = "FF8F101F";
 const NOMBRE_PLANTILLA = "REPORTE DE ASISTENCIA DEL 27 DE AGOSTO AL 08 DE SEPTIEMBRE 2026.xlsx";
-export const FORMATO_DURACION_EXCEL = "[h]:mm;-[h]:mm;00:00";
+export const FORMATO_DURACION_EXCEL = "[hh]:mm;-[hh]:mm";
 const FORMATO_HORAS_EXCEL = FORMATO_DURACION_EXCEL;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS_SEMANA = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
@@ -36,7 +36,7 @@ export function etiquetasFechasExcel(fechas) {
 }
 
 function normalizarValorExcel(valor, formato, omitirCero = false) {
-  const esDuracion = /^\[h+\]:mm(?:;[^;]*;[^;]*)?$/i.test(formato || "");
+  const esDuracion = /^\[h+\]:mm(?:;[^;]*){0,2}$/i.test(formato || "");
   const convertirHoras = (resultado) => (
     esDuracion && typeof resultado === "number" ? resultado / 24 : resultado
   );
