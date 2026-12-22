@@ -340,6 +340,9 @@ function renderBanco() {
   const { desde, hasta } = getRangoFechas();
   const enPeriodo = registrosFiltrados(desde, hasta);
   const busqueda = document.getElementById("buscar-banco")?.value || "";
+  let ganadoGeneral = 0;
+  let gastadoGeneral = 0;
+  let saldoGeneral = 0;
 
   empleados
     .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
@@ -349,6 +352,9 @@ function renderBanco() {
     const gastadoPeriodo = round2(propios.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0));
     const saldoFinal = calcularBancoEmpleado(emp);
     const diasGozados = propios.filter(r => r.tipo === "a_cuenta_acumulado").length;
+    ganadoGeneral = round2(ganadoGeneral + ganadoPeriodo);
+    gastadoGeneral = round2(gastadoGeneral + gastadoPeriodo);
+    saldoGeneral = round2(saldoGeneral + saldoFinal);
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
@@ -363,6 +369,18 @@ function renderBanco() {
       <td>${diasGozados}</td>`;
     tbody.appendChild(tr);
   });
+  const tabla = document.getElementById("tabla-banco");
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  tfoot.innerHTML = `
+    <tr>
+      <td></td><td><strong>TOTAL</strong></td><td></td>
+      <td></td>
+      <td>${formatoHHMM(ganadoGeneral)}</td>
+      <td>${formatoHHMM(gastadoGeneral)}</td>
+      <td>${formatoHHMM(saldoGeneral)}</td>
+      <td>${formatoDiasHoras(saldoGeneral)}</td>
+      <td></td>
+    </tr>`;
 }
 document.getElementById("buscar-banco").addEventListener("input", renderBanco);
 
@@ -372,6 +390,7 @@ function renderDeducidas() {
   tbody.innerHTML = "";
   const { desde, hasta } = getRangoFechas();
   const busquedaDeducidas = document.getElementById("buscar-deducidas")?.value || "";
+  let totalBanco = 0;
   registrosFiltrados(desde, hasta)
     .filter(r => (r.horasDeducidasBanco || 0) > 0)
     .forEach((r, indice) => {
@@ -379,6 +398,7 @@ function renderDeducidas() {
       const nombre = emp ? emp.nombre : r.employeeNombre || "";
       const cargo = emp?.cargo || "";
       if (!coincideBusqueda(nombre, busquedaDeducidas) && !coincideBusqueda(cargo, busquedaDeducidas)) return;
+      totalBanco = round2(totalBanco + (r.horasDeducidasBanco || 0));
       const textoBanco = formatoDiasHoras(r.horasDeducidasBanco || 0);
       const tr = document.createElement("tr");
       tr.innerHTML = `
@@ -390,10 +410,16 @@ function renderDeducidas() {
         <td>${escapeHtml(r.observaciones || "")}</td>`;
       tbody.appendChild(tr);
     });
+  const tablaBanco = document.getElementById("tabla-deducidas");
+  const tfootBanco = tablaBanco.querySelector("tfoot") || tablaBanco.createTFOOT();
+  tfootBanco.innerHTML = `
+    <tr><td></td><td><strong>TOTAL</strong></td><td></td><td></td>
+    <td>${formatoHHMM(totalBanco)}</td><td></td></tr>`;
 
   const tbodyVac = document.querySelector("#tabla-vacaciones-horas tbody");
   tbodyVac.innerHTML = "";
   const busquedaVacaciones = document.getElementById("buscar-vacaciones-horas")?.value || "";
+  let totalVacaciones = 0;
   registrosFiltrados(desde, hasta)
     .filter(r => (r.horasDeducidasVacaciones || 0) > 0)
     .forEach((r, indice) => {
@@ -402,6 +428,7 @@ function renderDeducidas() {
       const cargo = emp?.cargo || "";
       if (!coincideBusqueda(nombre, busquedaVacaciones) && !coincideBusqueda(cargo, busquedaVacaciones)) return;
       const horasVac = r.tipo === "vacaciones" ? 8 : (r.horasDeducidasVacaciones || 0);
+      totalVacaciones = round2(totalVacaciones + horasVac);
       const textoVac = formatoDiasHoras(horasVac);
       const tr = document.createElement("tr");
       tr.innerHTML = `
@@ -413,6 +440,11 @@ function renderDeducidas() {
         <td>${escapeHtml(r.observaciones || "")}</td>`;
       tbodyVac.appendChild(tr);
     });
+  const tablaVacaciones = document.getElementById("tabla-vacaciones-horas");
+  const tfootVacaciones = tablaVacaciones.querySelector("tfoot") || tablaVacaciones.createTFOOT();
+  tfootVacaciones.innerHTML = `
+    <tr><td></td><td><strong>TOTAL</strong></td><td></td><td></td>
+    <td>${formatoHHMM(totalVacaciones)}</td><td></td></tr>`;
 }
 document.getElementById("buscar-deducidas").addEventListener("input", renderDeducidas);
 document.getElementById("buscar-vacaciones-horas").addEventListener("input", renderDeducidas);
@@ -542,6 +574,29 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     nombresUsados.add(nombreHoja);
 
     const titulo = `REPORTE DE ASISTENCIA ${Number(dia)} DE ${MESES_LARGOS[Number(mes) - 1]} DEL ${anio}.`;
+    const totalDia = filas.reduce((total, fila) => {
+      if (fila._especial) return total;
+      const empleado = empleados.find(e => e.nombre === fila.Nombre);
+      const reg = empleado ? registros.find(r => r.employeeId === empleado.id && r.fecha === fecha) : null;
+      if (!reg) return total;
+      total.entrada += reg.horasAcumuladasEntrada || 0;
+      total.salida += reg.horasAcumuladasSalidas || 0;
+      total.tarde += reg.llegadaTardeHoras || 0;
+      total.control += (reg.horasAcumuladasEntrada || 0) + (reg.horasAcumuladasSalidas || 0) - (reg.horasDeducidasBanco || 0);
+      return total;
+    }, { entrada: 0, salida: 0, tarde: 0, control: 0 });
+    const totalFila = {
+      "N°": "",
+      "Cargo": "",
+      "Nombre": "TOTAL DEL DÍA",
+      "Entrada": "",
+      "Salida": "",
+      "Llegada Tarde": totalDia.tarde,
+      "HORAS ACUMULADAS ENTRADA": totalDia.entrada,
+      "HORAS ACUMULADAS SALIDAS": totalDia.salida,
+      "Total": totalDia.control,
+      "Observaciones": ""
+    };
 
     return {
       nombre: nombreHoja,
@@ -558,6 +613,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         "HORAS ACUMULADAS SALIDAS": "[h]:mm",
         "Total": "[h]:mm"
       },
+      totalFila,
       filas
     };
   });

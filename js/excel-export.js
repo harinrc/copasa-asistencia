@@ -151,7 +151,12 @@ function escribirFilaDiaria(ws, datos, numero, plantillaFila) {
     datos._especial ? datos._especial.texto : datos.Observaciones
   ];
   valores.forEach((valor, columna) => {
-    filaExcel.getCell(columna + 1).value = valor ?? "";
+    const celda = filaExcel.getCell(columna + 1);
+    if (valor && typeof valor === "object" && valor.formula) {
+      celda.value = { formula: valor.formula, result: valor.result };
+    } else {
+      celda.value = valor ?? "";
+    }
   });
   const borde = { style: "thin", color: { argb: "FF000000" } };
   const rellenoNormal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
@@ -215,6 +220,25 @@ async function exportarConPlantilla(hojas, nombreArchivo) {
     for (let numero = 3; numero <= filasExistentes; numero++) limpiarFila(ws.getRow(numero));
     normalizarCuerpoDiario(ws, 3);
     hoja.filas.forEach((fila, indice) => escribirFilaDiaria(ws, fila, indice + 3, 3));
+
+    const filaTotalDiaria = 3 + hoja.filas.length;
+    const filaTotales = ws.getRow(filaTotalDiaria);
+    filaTotales.getCell(1).value = "";
+    filaTotales.getCell(2).value = "TOTAL DEL DÍA";
+    for (const [columna, letra] of [[5, "E"], [6, "F"], [7, "G"], [8, "H"]]) {
+      filaTotales.getCell(columna).value = {
+        formula: `=SUM(${letra}3:${letra}${2 + hoja.filas.length})`,
+        result: null
+      };
+      filaTotales.getCell(columna).numFmt = "[h]:mm";
+    }
+    for (let columna = 1; columna <= 9; columna++) {
+      const celda = filaTotales.getCell(columna);
+      celda.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF7F1D1D" } };
+      celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF5F5" } };
+      celda.border = { top: { style: "medium", color: { argb: "FFD62839" } }, bottom: { style: "thin", color: { argb: "FFDDDDDD" } }, left: { style: "thin", color: { argb: "FFDDDDDD" } }, right: { style: "thin", color: { argb: "FFDDDDDD" } } };
+      celda.alignment = { horizontal: "center", vertical: "middle" };
+    }
 
     // Asegurar que la barra roja de títulos tenga altura y ajuste de texto perfecto
     const filaEncabezado = ws.getRow(2);
@@ -286,7 +310,12 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
       valores = [indice + 1, datos.Empleado, datos.Cargo, ...fechas.map((fecha) => datos[etiquetaFechaExportacion(fecha)])];
     }
     valores.forEach((valor, columna) => {
-      fila.getCell(columna + 1).value = valor ?? "";
+      const celda = fila.getCell(columna + 1);
+      if (valor && typeof valor === "object" && valor.formula) {
+        celda.value = { formula: valor.formula, result: valor.result };
+      } else {
+        celda.value = valor ?? "";
+      }
     });
     if (tipo === "acumulado") {
       fila.getCell(5).numFmt = "[h]:mm";
@@ -301,6 +330,41 @@ function escribirResumenPlantilla(ws, filas, filaInicial, tipo, fechas, columnaF
       }
     }
   });
+
+  if (filas.length > 0) {
+    const filaTotal = ws.getRow(filaInicial + filas.length);
+    filaTotal.height = 24;
+    filaTotal.getCell(1).value = "";
+    filaTotal.getCell(2).value = "TOTAL";
+    if (tipo === "acumulado") {
+      const ultimaColumna = 8 + fechas.length;
+      for (let columna = 9; columna <= ultimaColumna; columna++) {
+        const letra = ws.getColumn(columna).letter;
+        filaTotal.getCell(columna).value = {
+          formula: `=SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
+          result: null
+        };
+        filaTotal.getCell(columna).numFmt = "[h]:mm";
+      }
+    } else if (tipo === "deducido") {
+      const ultimaColumna = 3 + fechas.length;
+      for (let columna = 4; columna <= ultimaColumna; columna++) {
+        const letra = ws.getColumn(columna).letter;
+        filaTotal.getCell(columna).value = {
+          formula: `=SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
+          result: null
+        };
+        filaTotal.getCell(columna).numFmt = "[h]:mm";
+      }
+    }
+    for (let columna = 1; columna <= (tipo === "acumulado" ? 8 + fechas.length : 3 + fechas.length); columna++) {
+      const celda = filaTotal.getCell(columna);
+      celda.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF7F1D1D" } };
+      celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF5F5" } };
+      celda.border = { top: { style: "medium", color: { argb: "FFD62839" } }, bottom: { style: "thin", color: { argb: "FFDDDDDD" } }, left: { style: "thin", color: { argb: "FFDDDDDD" } }, right: { style: "thin", color: { argb: "FFDDDDDD" } } };
+      celda.alignment = { horizontal: "center", vertical: "middle" };
+    }
+  }
 }
 
 function etiquetaFechaExportacion(fecha) {
@@ -415,7 +479,12 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
       } else {
         columnas.forEach((c, i) => {
           const cell = filaExcel.getCell(i + 1);
-          cell.value = fila[c] ?? "";
+          const valor = fila[c];
+          if (valor && typeof valor === "object" && valor.formula) {
+            cell.value = { formula: valor.formula, result: valor.result };
+          } else {
+            cell.value = valor ?? "";
+          }
           if (hoja.formatos?.[c]) cell.numFmt = hoja.formatos[c];
           cell.font = { size: 11 };
           cell.border = bordeSegunPosicion({ abajo: esUltimaFila, izquierda: i === 0, derecha: i === ultimaColumna });
@@ -435,6 +504,30 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
       }
       filaActual++;
     });
+
+    if (hoja.totalFila) {
+      const filaTotal = ws.getRow(filaActual);
+      filaTotal.height = 24;
+      columnas.forEach((c, i) => {
+        const cell = filaTotal.getCell(i + 1);
+        if (i === 0) {
+          cell.value = "";
+        } else if (i === 1) {
+          cell.value = "TOTAL";
+        } else if (typeof hoja.totalFila[c] === "object" && hoja.totalFila[c]?.formula) {
+          cell.value = { formula: hoja.totalFila[c].formula, result: hoja.totalFila[c].result };
+        } else if (hoja.totalFila[c] !== undefined) {
+          cell.value = hoja.totalFila[c];
+        } else {
+          cell.value = "";
+        }
+        cell.font = { bold: true, size: 11, color: { argb: "FF7F1D1D" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF5F5" } };
+        cell.border = bordeSegunPosicion({ arriba: true, izquierda: i === 0, derecha: i === ultimaColumna });
+        cell.alignment = { horizontal: "center", vertical: "middle" };
+        if (hoja.formatos?.[c]) cell.numFmt = hoja.formatos[c];
+      });
+    }
   });
 
   const buffer = await wb.xlsx.writeBuffer();

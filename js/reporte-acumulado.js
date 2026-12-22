@@ -96,7 +96,7 @@ function renderGrid() {
   const tabla = document.getElementById("grid-acumulado");
   const thead = tabla.querySelector("thead tr");
   const tbody = tabla.querySelector("tbody");
-  const columnasResumen = ["Saldo inicial", "Ganado periodo", "Gastado periodo", "Total acumulado", "Días disp."];
+  const columnasResumen = ["Saldo inicial", "Ganado periodo", "Gastado periodo", "Total acumulado", "Días disp.", "Total periodo"];
 
   thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${columnasResumen.map(c => `<th>${c}</th>`).join("")}${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}`;
 
@@ -115,7 +115,8 @@ function renderGrid() {
       <td class="resumen">${formatoHHMM(ganadoPeriodo)}</td>
       <td class="resumen">${formatoHHMM(gastadoPeriodo)}</td>
       <td class="resumen">${formatoHHMM(saldoTotal)}</td>
-      <td class="resumen">${formatoDiasHoras(saldoTotal)}</td>`;
+      <td class="resumen">${formatoDiasHoras(saldoTotal)}</td>
+      <td class="resumen">${formatoHHMM(ganadoPeriodo)}</td>`;
 
     const celdas = fechas.map(f => {
       const reg = propios.find(r => r.fecha === f);
@@ -127,6 +128,26 @@ function renderGrid() {
     tr.innerHTML = `<td>${indice + 1}</td><td>${escapeHtml(emp.nombre)}</td><td>${escapeHtml(emp.cargo || "")}</td>${resumenHtml}${celdas}`;
     tbody.appendChild(tr);
   });
+
+  const totalesDia = fechas.map(fecha => {
+    return registros
+      .filter(r => r.fecha === fecha)
+      .reduce((total, r) => total + gananciaBanco(r), 0);
+  });
+  const totalGeneral = round2(totalesDia.reduce((total, horas) => total + horas, 0));
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  tfoot.innerHTML = `
+    <tr>
+      <td></td>
+      <td>TOTAL</td>
+      <td></td>
+      ${columnasResumen.map((columna, indice) => {
+        if (indice === 5) return `<td>${formatoHHMM(totalGeneral)}</td>`;
+        if (indice === 1) return `<td>${formatoHHMM(totalGeneral)}</td>`;
+        return "<td></td>";
+      }).join("")}
+      ${totalesDia.map(horas => `<td>${horas > 0 ? formatoHHMM(round2(horas)) : "—"}</td>`).join("")}
+    </tr>`;
 }
 document.getElementById("buscar-acumulado").addEventListener("input", renderGrid);
 
@@ -188,6 +209,19 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     });
     return fila;
   });
+  const totalFila = {
+    "N°": "",
+    "Empleado": "TOTAL",
+    "Cargo": ""
+  };
+  fechas.forEach(fecha => {
+    const totalDia = round2(registros
+      .filter(r => r.fecha === fecha)
+      .reduce((total, r) => total + gananciaBanco(r), 0));
+    totalFila[etiquetaFecha(fecha)] = totalDia;
+  });
+  const totalGeneral = round2(filas.reduce((total, fila) => total + (fila["Ganado periodo"]?.result || 0), 0));
+  totalFila["Ganado periodo"] = totalGeneral;
 
   const textoOriginal = btn.textContent;
   btn.disabled = true;
@@ -211,7 +245,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "Gastado periodo": "[h]:mm",
           "Saldo final": "[h]:mm",
           ...Object.fromEntries(fechas.map(f => [etiquetaFecha(f), "[h]:mm"]))
-        }
+        },
+        totalFila
       }],
       `Reporte_Control_Horas_Acumulado_${desde}_a_${hasta}.xlsx`
     );

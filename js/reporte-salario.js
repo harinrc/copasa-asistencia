@@ -51,6 +51,8 @@ function motivo(r) {
   return partes.join(" + ") || "—";
 }
 
+function round2(n) { return Math.round(n * 100) / 100; }
+
 function filasPeriodo() {
   const { desde, hasta } = getRangoFechas();
   return registros
@@ -61,6 +63,7 @@ function filasPeriodo() {
 function render() {
   const tbody = document.querySelector("#tabla-salario tbody");
   tbody.innerHTML = "";
+  const tabla = document.querySelector("#tabla-salario");
   const busqueda = document.getElementById("buscar-salario")?.value || "";
   filasPeriodo().forEach((r, indice) => {
     const emp = empleados.find(e => e.id === r.employeeId);
@@ -79,6 +82,15 @@ function render() {
       <td>${escapeHtml(r.observaciones || "")}</td>`;
     tbody.appendChild(tr);
   });
+
+  const totalGeneral = round2(filasPeriodo().reduce((total, r) =>
+    total + (r.tipo === "falta" ? 8 : (r.horasDeducidasSalario || 0)), 0));
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  tfoot.innerHTML = `
+    <tr>
+      <td></td><td></td><td></td><td></td><td><strong>TOTAL</strong></td>
+      <td>${formatoHHMM(totalGeneral)}</td><td></td>
+    </tr>`;
 }
 document.getElementById("buscar-salario").addEventListener("input", render);
 
@@ -105,6 +117,17 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "_HorasDecimal": horasDecimal
     };
   });
+  const totalGeneral = round2(filas.reduce((total, fila) =>
+    total + (fila["Horas deducidas"]?.result || 0), 0));
+  const totalFila = {
+    "N°": "",
+    "Empleado": "",
+    "Cargo": "",
+    "Fecha": "",
+    "Motivo": "TOTAL",
+    "Horas deducidas": totalGeneral,
+    "Observaciones": ""
+  };
   const textoOriginal = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Generando...";
@@ -116,7 +139,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         filas,
         columnas: ["N°", "Empleado", "Cargo", "Fecha", "Motivo", "Horas deducidas", "Observaciones", "_HorasDecimal"],
         columnasOcultas: ["_HorasDecimal"],
-        formatos: { "Horas deducidas": "[h]:mm" }
+        formatos: { "Horas deducidas": "[h]:mm" },
+        totalFila
       }],
       `Deducido_Salario_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`
     );

@@ -309,6 +309,18 @@ function renderRegistroDiario() {
     .forEach((emp, indice) => {
     const regReal = registros.find(r => r.employeeId === emp.id && r.fecha === fecha);
     const tr = document.createElement("tr");
+    const registrosHastaFecha = registros.filter(r =>
+      r.employeeId === emp.id &&
+      r.fecha <= fecha &&
+      (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    );
+    const acumuladoHastaFecha = round2(
+      (emp.saldoInicialHoras || 0) +
+      registrosHastaFecha.reduce((total, r) =>
+        total + (r.horasAcumuladasEntrada || 0) +
+        (r.horasAcumuladasSalidas || 0) -
+        (r.horasDeducidasBanco || 0), 0)
+    );
 
     if (!regReal) {
       tr.innerHTML = `
@@ -323,6 +335,8 @@ function renderRegistroDiario() {
         <td>—</td>
         <td>—</td>
         <td>—</td>
+        <td>—</td>
+        <td>${formatoHHMM(acumuladoHastaFecha)}</td>
         <td>—</td>
         <td class="admin-only">
           <button class="icon-btn quick-apply" data-action="aplicar-estandar" data-emp="${emp.id}" data-fecha="${fecha}" title="Aplicar horario estándar en 1 clic">⚡</button>
@@ -344,6 +358,7 @@ function renderRegistroDiario() {
         <td>${esNormal ? formatoHHMM(reg.horasAcumuladasEntrada || 0) : "—"}</td>
         <td>${esNormal ? formatoHHMM(reg.horasAcumuladasSalidas || 0) : "—"}</td>
         <td>${formatoHHMM(totalDia)}</td>
+        <td>${formatoHHMM(acumuladoHastaFecha)}</td>
         <td>${escapeHtml(reg.observaciones || "")}</td>
         <td class="admin-only">
           <button class="icon-btn edit" data-action="editar-registro" data-emp="${emp.id}" data-fecha="${fecha}" title="Editar">✏️</button>
@@ -353,6 +368,33 @@ function renderRegistroDiario() {
     tbody.appendChild(tr);
   });
   document.querySelectorAll("#tabla-registro-diario .admin-only").forEach(el => el.style.display = isAdmin ? "" : "none");
+  const empleadosFiltrados = empleados.filter(emp =>
+    coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda)
+  );
+  const totalesDia = empleadosFiltrados.reduce((total, emp) => {
+    const reg = registros.find(r => r.employeeId === emp.id && r.fecha === fecha);
+    if (!reg) return total;
+    total.llegadaTarde += reg.llegadaTardeHoras || 0;
+    total.salidaTemprano += reg.salidaTempranoHoras || 0;
+    total.entrada += reg.horasAcumuladasEntrada || 0;
+    total.salida += reg.horasAcumuladasSalidas || 0;
+    total.control += (reg.horasAcumuladasEntrada || 0) +
+      (reg.horasAcumuladasSalidas || 0) -
+      (reg.horasDeducidasBanco || 0);
+    return total;
+  }, { llegadaTarde: 0, salidaTemprano: 0, entrada: 0, salida: 0, control: 0 });
+  const tabla = document.getElementById("tabla-registro-diario");
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  tfoot.innerHTML = `
+    <tr>
+      <td></td><td></td><td><strong>TOTAL DEL DÍA</strong></td><td></td><td></td><td></td>
+      <td>${formatoHHMM(round2(totalesDia.llegadaTarde))}</td>
+      <td>${formatoHHMM(round2(totalesDia.salidaTemprano))}</td>
+      <td>${formatoHHMM(round2(totalesDia.entrada))}</td>
+      <td>${formatoHHMM(round2(totalesDia.salida))}</td>
+      <td>${formatoHHMM(round2(totalesDia.control))}</td>
+      <td></td><td></td><td></td>
+    </tr>`;
   renderTemporadaIndicador();
 }
 document.getElementById("buscar-registro").addEventListener("input", renderRegistroDiario);

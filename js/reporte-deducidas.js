@@ -87,7 +87,7 @@ function renderGrid() {
   const thead = tabla.querySelector("thead tr");
   const tbody = tabla.querySelector("tbody");
 
-  thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}`;
+  thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}<th>Total periodo</th>`;
 
   tbody.innerHTML = "";
   const busqueda = document.getElementById("buscar-deducidas-grid")?.value || "";
@@ -95,6 +95,8 @@ function renderGrid() {
     .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
     .forEach((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
+    const propiosPeriodo = propios.filter(r => r.fecha >= desde && r.fecha <= hasta);
+    const totalEmpleado = round2(propiosPeriodo.reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0));
     const celdas = fechas.map(f => {
       const reg = propios.find(r => r.fecha === f);
       const { texto, clase } = celdaDeducida(reg);
@@ -103,9 +105,25 @@ function renderGrid() {
     }).join("");
 
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${indice + 1}</td><td>${escapeHtml(emp.nombre)}</td><td>${escapeHtml(emp.cargo || "")}</td>${celdas}`;
+    tr.innerHTML = `<td>${indice + 1}</td><td>${escapeHtml(emp.nombre)}</td><td>${escapeHtml(emp.cargo || "")}</td>${celdas}<td class="resumen">${totalEmpleado > 0 ? formatoHHMM(totalEmpleado) : "—"}</td>`;
     tbody.appendChild(tr);
   });
+
+  const totalesDia = fechas.map(fecha => {
+    return registros
+      .filter(r => r.fecha === fecha)
+      .reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0);
+  });
+  const totalGeneral = round2(totalesDia.reduce((total, horas) => total + horas, 0));
+  const tfoot = tabla.querySelector("tfoot") || tabla.createTFOOT();
+  tfoot.innerHTML = `
+    <tr>
+      <td></td>
+      <td>TOTAL</td>
+      <td></td>
+      ${totalesDia.map(horas => `<td>${horas > 0 ? formatoHHMM(round2(horas)) : "—"}</td>`).join("")}
+      <td>${formatoHHMM(totalGeneral)}</td>
+    </tr>`;
 }
 document.getElementById("buscar-deducidas-grid").addEventListener("input", renderGrid);
 
@@ -152,6 +170,15 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     };
     return fila;
   });
+  const totalFila = { "N°": "", "Empleado": "TOTAL", "Cargo": "" };
+  fechas.forEach((fecha, indiceFecha) => {
+    const totalDia = round2(registros
+      .filter(r => r.fecha === fecha)
+      .reduce((total, r) => total + (r.horasDeducidasBanco || 0), 0));
+    totalFila[etiquetaFecha(fecha)] = totalDia;
+  });
+  const totalGeneral = round2(filas.reduce((total, fila) => total + (fila["Total periodo"]?.result || 0), 0));
+  totalFila["Total periodo"] = totalGeneral;
 
   const textoOriginal = btn.textContent;
   btn.disabled = true;
@@ -170,7 +197,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         formatos: {
           "Total periodo": "[h]:mm",
           ...Object.fromEntries(fechas.map(f => [etiquetaFecha(f), "[h]:mm"]))
-        }
+        },
+        totalFila
       }],
       `Reporte_Control_Horas_Deducido_${desde}_a_${hasta}.xlsx`
     );
