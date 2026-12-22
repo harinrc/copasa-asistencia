@@ -84,6 +84,7 @@ function iniciarListeners() {
     actualizarSugerenciasCargo();
     renderEmpleados();
     renderBanco();
+    renderDeducidas();
   });
 
   onSnapshot(query(collection(db, "registros"), orderBy("fecha", "desc")), (snap) => {
