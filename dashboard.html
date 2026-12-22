@@ -19,6 +19,7 @@
 <meta name="twitter:title" content="Dashboard · Control de Asistencia COPASA" />
 <meta name="twitter:description" content="Sistema de control de asistencia y control de horas del personal de bodega COPASA." />
 <meta name="twitter:image" content="https://harinrc.github.io/copasa-asistencia/img/logo-share.jpg" />
+<script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -71,7 +72,7 @@
       <div class="card-header">
         <h2>Empleados</h2>
         <div>
-          <button id="btn-limpiar-huerfanos" class="btn-secondary admin-only">Limpiar registros huérfanos</button>
+          <button id="btn-limpiar-huerfanos" class="btn-secondary admin-only">Depurar registros sin colaborador asociado</button>
           <button id="btn-nuevo-empleado" class="btn-primary admin-only">+ Nuevo empleado</button>
         </div>
       </div>
@@ -197,7 +198,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script type="module" src="js/firebase-config.js"></script>
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=12"></script>
   <script src="js/pwa.js"></script>
 </body>
 </html>

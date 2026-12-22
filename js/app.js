@@ -233,16 +233,16 @@ async function limpiarRegistrosHuerfanos() {
     ...vacacionesSnap.docs.filter((registro) => !idsEmpleados.has(registro.data().employeeId))
   ];
   if (!huerfanos.length) {
-    alert("No se encontraron registros huérfanos.");
+    alert("No se encontraron registros sin colaborador asociado.");
     return;
   }
-  if (!confirm(`Se encontraron ${huerfanos.length} registros huérfanos. ¿Deseas eliminarlos? Esta acción no se puede deshacer.`)) return;
+  if (!confirm(`Se encontraron ${huerfanos.length} registros sin colaborador asociado. ¿Deseas eliminarlos? Esta acción no se puede deshacer.`)) return;
   for (let inicio = 0; inicio < huerfanos.length; inicio += 450) {
     const lote = writeBatch(db);
     huerfanos.slice(inicio, inicio + 450).forEach((registro) => lote.delete(registro.ref));
     await lote.commit();
   }
-  alert(`Se eliminaron ${huerfanos.length} registros huérfanos.`);
+  alert(`Se eliminaron ${huerfanos.length} registros sin colaborador asociado.`);
 }
 
 document.getElementById("btn-limpiar-huerfanos").addEventListener("click", async () => {
@@ -252,7 +252,7 @@ document.getElementById("btn-limpiar-huerfanos").addEventListener("click", async
     await limpiarRegistrosHuerfanos();
   } catch (error) {
     console.error(error);
-    alert("No se pudieron limpiar los registros: " + (error?.message || error));
+    alert("No se pudieron depurar los registros: " + (error?.message || error));
   } finally {
     btn.disabled = false;
   }
