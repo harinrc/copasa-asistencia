@@ -100,7 +100,7 @@ function normalizarCuerpoDiario(ws, filaInicial) {
 }
 
 function limpiarZonaFechas(ws, columnaInicial, filaInicial, filaFinal) {
-  const ultimaColumna = ws.name === "Reporte de Acumulado" ? 388 : 218;
+  const ultimaColumna = ws.name === "Reporte de Acumulado" || ws.name === "Reporte de horas acumuladas" ? 388 : 218;
   ws.model.merges.slice().forEach((rango) => {
     const coincidencia = rango.match(/([A-Z]+)(\d+):([A-Z]+)(\d+)/);
     if (!coincidencia) return;
@@ -472,11 +472,18 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   ws.getRow(2).height = 22;
   ws.getRow(3).height = 28;
 
+  ws.mergeCells(4, 1, 4, 4);
+  const encabezadoDatos = ws.getCell(4, 1);
+  encabezadoDatos.value = "DATOS DEL COLABORADOR";
+  encabezadoDatos.font = { bold: true, size: 9, color: { argb: "FF3F1D22" } };
+  encabezadoDatos.fill = rellenoEncabezado;
+  encabezadoDatos.alignment = alinearCentro;
+  encabezadoDatos.border = { top: borde, bottom: borde, left: borde, right: borde };
+
   const encabezadosFijos = ["N.º", "NOMBRES Y APELLIDOS", "CARGO", "TOTAL HORAS ACUMULADAS"];
   encabezadosFijos.forEach((texto, indice) => {
     const columna = indice + 1;
-    ws.mergeCells(4, columna, 5, columna);
-    const celda = ws.getCell(4, columna);
+    const celda = ws.getCell(5, columna);
     celda.value = texto;
     celda.font = { bold: true, size: 10, color: { argb: "FF3F1D22" } };
     celda.fill = indice === 3 ? rellenoHoras : rellenoEncabezado;
@@ -508,7 +515,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   });
 
   ws.getRow(4).height = 28;
-  ws.getRow(5).height = 28;
+  ws.getRow(5).height = 36;
 
   const filaInicial = 6;
   const filas = hoja.filas || [];
@@ -609,16 +616,20 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
     filaTotal.getCell(columna).numFmt = FORMATO_DURACION_EXCEL;
   });
 
+  ws.autoFilter = {
+    from: { row: 5, column: 1 },
+    to: { row: 5 + filas.length, column: ultimaColumna }
+  };
   ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   ws.views = [{ state: "frozen", xSplit: 4, ySplit: 5, topLeftCell: "E6" }];
 }
 
 function escribirHojaResumenPeriodo(wb, hoja) {
   const columnas = [
-    "N°", "Colaborador", "Cargo", "Horas acumuladas", "Deducciones banco",
-    "Neto banco", "Horas extra pagadas", "Deducciones salario",
-    "Deducciones vacaciones", "Días gozados", "Saldo al inicio",
-    "Saldo al cierre", "Avisos y observaciones"
+    "N°", "Colaborador", "Cargo", "Horas acumuladas", "Horas deducidas",
+    "Horas netas", "Horas extra pagadas", "Deducciones salario",
+    "Deducciones vacaciones", "Días gozados", "Saldo inicial de horas",
+    "Saldo final de horas", "Avisos y observaciones"
   ];
   const ws = wb.addWorksheet(hoja.nombre.slice(0, 31), {
     views: [{ state: "frozen", xSplit: 3, ySplit: 11, topLeftCell: "D12", showGridLines: false }]
@@ -638,7 +649,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   const formatoDuracion = FORMATO_DURACION_EXCEL;
   const alinearCentro = { horizontal: "center", vertical: "middle", wrapText: true };
 
-  [7, 32, 22, 18, 18, 16, 19, 19, 21, 14, 18, 18, 48]
+  [6, 30, 18, 16, 16, 14, 18, 17, 18, 12, 16, 16, 62]
     .forEach((ancho, indice) => { ws.getColumn(indice + 1).width = ancho; });
 
   ws.mergeCells(1, 1, 1, columnas.length);
@@ -674,12 +685,12 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   const indicadores = [
     { titulo: "COLABORADORES", columna: 2, formato: "0", resultado: filas.length, formula: filas.length ? `COUNTA(B${filaInicial}:B${filaFinal})` : "0" },
     { titulo: "HORAS ACUMULADAS", columna: 4, formato: formatoDuracion, clave: "Horas acumuladas" },
-    { titulo: "DEDUCCIONES DEL BANCO", columna: 5, formato: formatoDuracion, clave: "Deducciones banco" },
-    { titulo: "NETO DEL BANCO", columna: 6, formato: formatoDuracion, clave: "Neto banco" },
+    { titulo: "DEDUCCIONES DE HORAS", columna: 5, formato: formatoDuracion, clave: "Horas deducidas" },
+    { titulo: "HORAS NETAS", columna: 6, formato: formatoDuracion, clave: "Horas netas" },
     { titulo: "HORAS EXTRA PAGADAS", columna: 7, formato: formatoDuracion, clave: "Horas extra pagadas" },
     { titulo: "DEDUCCIONES DE SALARIO", columna: 8, formato: formatoDuracion, clave: "Deducciones salario" },
     { titulo: "DEDUCCIONES DE VACACIONES", columna: 9, formato: formatoDuracion, clave: "Deducciones vacaciones" },
-    { titulo: "SALDO AL CIERRE", columna: 12, formato: formatoDuracion, clave: "Saldo al cierre" }
+    { titulo: "SALDO DE HORAS AL CIERRE", columna: 12, formato: formatoDuracion, clave: "Saldo final de horas" }
   ];
   indicadores.forEach((indicador, indice) => {
     const filaTitulo = indice < 4 ? 5 : 8;
@@ -722,40 +733,47 @@ function escribirHojaResumenPeriodo(wb, hoja) {
 
   const formatos = {
     "Horas acumuladas": formatoDuracion,
-    "Deducciones banco": formatoDuracion,
-    "Neto banco": formatoDuracion,
+    "Horas deducidas": formatoDuracion,
+    "Horas netas": formatoDuracion,
     "Horas extra pagadas": formatoDuracion,
     "Deducciones salario": formatoDuracion,
     "Deducciones vacaciones": formatoDuracion,
     "Días gozados": "0",
-    "Saldo al inicio": formatoDuracion,
-    "Saldo al cierre": formatoDuracion
+    "Saldo inicial de horas": formatoDuracion,
+    "Saldo final de horas": formatoDuracion
   };
   filas.forEach((datos, indiceFila) => {
     const numeroFila = filaInicial + indiceFila;
     const fila = ws.getRow(numeroFila);
     const aviso = datos["Avisos y observaciones"] || "";
-    fila.height = 30;
+    const avisoEnLineas = String(aviso).split(/\s*\|\s*/).join("\n");
+    const lineasAviso = avisoEnLineas.split("\n").reduce(
+      (total, linea) => total + Math.max(1, Math.ceil(linea.length / 62)),
+      0
+    );
+    fila.height = aviso ? Math.min(78, Math.max(30, lineasAviso * 16)) : 30;
     columnas.forEach((columna, indiceColumna) => {
       const celda = fila.getCell(indiceColumna + 1);
       const valor = datos[columna];
       const formato = formatos[columna] || "";
-      celda.value = normalizarValorExcel(valor, formato);
+      celda.value = columna === "Avisos y observaciones"
+        ? avisoEnLineas
+        : normalizarValorExcel(valor, formato);
       if (formato) celda.numFmt = formato;
       celda.font = { size: 9, color: { argb: "FF202124" } };
       celda.fill = indiceFila % 2 ? rellenoFila : { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
       celda.alignment = {
         horizontal: columna === "Colaborador" || columna === "Cargo" || columna === "Avisos y observaciones" ? "left" : "center",
         vertical: "middle",
-        wrapText: columna !== "Avisos y observaciones"
+        wrapText: true
       };
       celda.border = { top: borde, bottom: borde, left: borde, right: borde };
       if (columna === "Horas acumuladas") celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE5F3E8" } };
-      if (columna === "Deducciones banco" || columna === "Deducciones salario" || columna === "Deducciones vacaciones") {
+      if (columna === "Horas deducidas" || columna === "Deducciones salario" || columna === "Deducciones vacaciones") {
         celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFE9E5" } };
       }
-      if (columna === "Neto banco") celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF0F7" } };
-      if (columna === "Saldo al cierre") celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F4F1" } };
+      if (columna === "Horas netas") celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF0F7" } };
+      if (columna === "Saldo final de horas") celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F4F1" } };
       if (columna === "Avisos y observaciones" && aviso) {
         celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } };
       }
@@ -824,16 +842,19 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
     }
 
     const { nombre, titulo } = hoja;
-    const esAcumulado = nombre === "Reporte de Acumulado";
-    const esDeducido = nombre === "Reporte de horas deducidos";
+    const esAcumulado = nombre === "Reporte de Acumulado" || nombre === "Reporte de horas acumuladas";
+    const esDeducido = nombre === "Reporte de horas deducidos" || nombre === "Reporte de horas deducidas";
     const filas = hoja.filas && hoja.filas.length ? hoja.filas : [{ "Sin datos": "Sin registros en este periodo" }];
     const filaModelo = filas.find((f) => !f._especial) || filas[0];
     const columnas = hoja.columnas || Object.keys(filaModelo).filter((k) => k !== "_especial" && !k.startsWith("_"));
     const especialDesde = hoja.especialDesde ?? 2;
 
-    const ws = wb.addWorksheet(nombre.slice(0, 31), {
-      views: [{ state: "frozen", ySplit: titulo ? 2 : 1 }]
-    });
+    const vistas = [{ state: "frozen", ySplit: titulo ? 2 : 1 }];
+    if (esAcumulado || esDeducido) {
+      vistas[0].xSplit = 3;
+      vistas[0].topLeftCell = `D${titulo ? 3 : 2}`;
+    }
+    const ws = wb.addWorksheet(nombre.slice(0, 31), { views: vistas });
     ws.properties.tabColor = { argb: hoja.colorPestana || COLOR_ENCABEZADO };
 
     ws.columns = columnas.map((c, indice) => ({

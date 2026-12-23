@@ -797,7 +797,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         result: ganadoPeriodo
       },
       "Gastado en periodo": {
-        formula: formulaSumaDuraciones(`'Reporte de horas deducidos'!${letraColumnaExcel(primeraColumnaFechaDeducido)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaDeducido)}${filaExcel}`),
+        formula: formulaSumaDuraciones(`'Reporte de horas deducidas'!${letraColumnaExcel(primeraColumnaFechaDeducido)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaDeducido)}${filaExcel}`),
         result: gastadoPeriodo
       },
       "Saldo final": {
@@ -942,11 +942,11 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         formula: formulaHorasAcumuladas,
         result: filaBanco["Ganado en periodo"].result
       },
-      "Deducciones banco": {
-        formula: `'Reporte de horas deducidos'!${columnaTotalDeducido}${filaExcelBanco}`,
+      "Horas deducidas": {
+        formula: `'Reporte de horas deducidas'!${columnaTotalDeducido}${filaExcelBanco}`,
         result: filaBanco["Gastado en periodo"].result
       },
-      "Neto banco": {
+      "Horas netas": {
         formula: `ROUND((D${filaExcelResumen}-E${filaExcelResumen})*24,2)/24`,
         result: round2(filaBanco["Ganado en periodo"].result - filaBanco["Gastado en periodo"].result)
       },
@@ -954,14 +954,14 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Deducciones salario": horasSalario,
       "Deducciones vacaciones": horasVacaciones,
       "Días gozados": {
-        formula: `'Reporte de Acumulado'!I${filaExcelBanco}`,
+        formula: `'Reporte de horas acumuladas'!I${filaExcelBanco}`,
         result: Number(filaBanco["Días gozados en periodo"]) || 0
       },
-      "Saldo al inicio": {
-        formula: `'Reporte de Acumulado'!D${filaExcelBanco}`,
+      "Saldo inicial de horas": {
+        formula: `'Reporte de horas acumuladas'!D${filaExcelBanco}`,
         result: filaBanco["Saldo inicial"]
       },
-      "Saldo al cierre": {
+      "Saldo final de horas": {
         formula: `ROUND((K${filaExcelResumen}+F${filaExcelResumen})*24,2)/24`,
         result: filaBanco["Saldo final"].result
       },
@@ -976,14 +976,6 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   try {
     await exportarExcelBonito([
       {
-        tipo: "resumen-periodo",
-        nombre: "Resumen del periodo",
-        titulo: "RESUMEN GENERAL DEL PERIODO",
-        periodo: `Período: ${desde} al ${hasta}`,
-        filas: filasResumenPeriodo,
-        colorPestana: "FF8F101F"
-      },
-      {
         tipo: "asistencia-periodo",
         nombre: "Asistencia por periodo",
         titulo: `REPORTE DE ASISTENCIA DEL ${desde} AL ${hasta}.`,
@@ -993,8 +985,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         colorPestana: "FF8F101F"
       },
       {
-        nombre: "Reporte de Acumulado",
-        titulo: `REPORTE DE CONTROL DE HORAS DEL ${desde} AL ${hasta}.`,
+        nombre: "Reporte de horas acumuladas",
+        titulo: `REPORTE DE HORAS ACUMULADAS DEL ${desde} AL ${hasta}.`,
         filas: filasBanco,
         columnas: [
           "N°", "Empleado", "Cargo", "Saldo inicial", "Ganado en periodo",
@@ -1015,7 +1007,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         colorPestana: "FF8F101F"
       },
       {
-        nombre: "Reporte de horas deducidos",
+        nombre: "Reporte de horas deducidas",
         titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`,
         filas: filasDeducidas,
         columnas: ["N°", "Empleado", "Cargo", ...etiquetasFechasPeriodo, "Total periodo"],
@@ -1026,6 +1018,14 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         omitirCerosEnColumnas: etiquetasFechasPeriodo,
         totalFila: totalFilaDeducidas,
         colorPestana: "FFB71C1C"
+      },
+      {
+        tipo: "resumen-periodo",
+        nombre: "Resumen del periodo",
+        titulo: "RESUMEN GENERAL DEL PERIODO",
+        periodo: `Período: ${desde} al ${hasta}`,
+        filas: filasResumenPeriodo,
+        colorPestana: "FF8F101F"
       }
     ], nombreArchivo);
   } finally {
