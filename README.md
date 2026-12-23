@@ -116,9 +116,10 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
   esas horas se registran como "A cuenta de acumulado / permiso autorizado"
   y sí se descuentan del banco. Los días de incapacidad (Subsidio INSS) no
   descuentan nada; solo se guarda la hora de entrada/salida como referencia.
-- **Reporte de acumulado (banco de horas)**: saldo inicial + ganado − gastado
-  = saldo final por empleado, convertido a días disponibles, y días ya
-  gozados con cargo al banco. Vista día por día en su propia página
+- **Reporte de acumulado (banco de horas)**: saldo al inicio del periodo +
+  ganado − gastado = saldo al cierre por empleado, convertido a días
+  disponibles, y días ya gozados con cargo al banco. Vista día por día en su
+  propia página
   (`reporte-acumulado.html`).
 - **Reporte de horas deducidas**: detalle día por día de cuándo se gastaron
   horas del banco, en su propia página (`reporte-deducidas.html`).
@@ -141,7 +142,8 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
 
 1. Crea cada empleado con su **cargo** y su **saldo inicial de horas**
    (el total que ya tenía acumulado según tu "Reporte de Acumulado" actual,
-   convertido a horas) y la fecha en que empiezas a usar el sistema.
+   convertido a horas) y la fecha en que empiezas a usar el sistema. Los
+   movimientos anteriores a esa fecha no se suman ni se descuentan del saldo.
 2. A partir de esa fecha, registra los días normalmente desde la app; el
    sistema calcula el resto automáticamente.
 3. Si tu horario estándar no es 8:00 a.m.–5:00 p.m., ajústalo en

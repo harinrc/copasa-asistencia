@@ -282,7 +282,7 @@ function abrirFormEmpleado(emp = null) {
     ${campo("f-nombre", "Nombre completo", "text", emp?.nombre || "")}
     ${campo("f-cargo", "Cargo", "text", emp?.cargo || "", 'list="cargos-sugeridos" placeholder="Ej. Conductor"')}
     ${campo("f-saldo-inicial", "Saldo inicial de control de horas HH:MM (migración del Excel)", "text", formatoHHMM(emp?.saldoInicialHoras ?? 0), 'placeholder="00:00" pattern="-?[0-9]+:[0-9]{2}"')}
-    ${campo("f-saldo-fecha", "Fecha del saldo inicial", "date", emp?.saldoInicialFecha || fechaLocalHoy())}
+    ${campo("f-saldo-fecha", "Fecha del saldo inicial (movimientos anteriores no cuentan)", "date", emp?.saldoInicialFecha || fechaLocalHoy())}
   `;
   abrirModal(emp ? "Editar empleado" : "Nuevo empleado", html, async () => {
     const data = {
@@ -348,6 +348,27 @@ function calcularBancoEmpleado(emp) {
   return round2((emp.saldoInicialHoras || 0) + ganadoTotal - gastadoTotal);
 }
 
+function calcularSaldoBancoInicioPeriodo(emp, desde, hasta = null) {
+  if (!desde) {
+    return emp.saldoInicialFecha && hasta && hasta < emp.saldoInicialFecha
+      ? 0
+      : (emp.saldoInicialHoras || 0);
+  }
+  if (emp.saldoInicialFecha && desde < emp.saldoInicialFecha) {
+    if (hasta && hasta < emp.saldoInicialFecha) return 0;
+    return emp.saldoInicialHoras || 0;
+  }
+  const anteriores = registros.filter(r =>
+    r.employeeId === emp.id &&
+    r.fecha < desde &&
+    (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+  );
+  return round2(
+    (emp.saldoInicialHoras || 0) +
+    anteriores.reduce((total, r) => total + gananciaBanco(r) - deduccionBanco(r), 0)
+  );
+}
+
 function renderBanco() {
   const tbody = document.querySelector("#tabla-banco tbody");
   tbody.innerHTML = "";
@@ -361,10 +382,16 @@ function renderBanco() {
   empleados
     .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
     .forEach((emp, indice) => {
-    const propios = enPeriodo.filter(r => r.employeeId === emp.id);
+    const propios = enPeriodo.filter(r =>
+      r.employeeId === emp.id &&
+      (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    );
     const ganadoPeriodo = round2(propios.reduce((a, r) => a + gananciaBanco(r), 0));
     const gastadoPeriodo = round2(propios.reduce((a, r) => a + deduccionBanco(r), 0));
-    const saldoFinal = calcularBancoEmpleado(emp);
+    const saldoInicialPeriodo = calcularSaldoBancoInicioPeriodo(emp, desde, hasta);
+    const saldoFinal = desde || hasta
+      ? round2(saldoInicialPeriodo + ganadoPeriodo - gastadoPeriodo)
+      : calcularBancoEmpleado(emp);
     const diasGozados = propios.filter(r => r.tipo === "a_cuenta_acumulado").length;
     ganadoGeneral = round2(ganadoGeneral + ganadoPeriodo);
     gastadoGeneral = round2(gastadoGeneral + gastadoPeriodo);
@@ -375,7 +402,7 @@ function renderBanco() {
       <td>${indice + 1}</td>
       <td>${escapeHtml(emp.nombre)}</td>
       <td>${escapeHtml(emp.cargo || "")}</td>
-      <td>${formatoHHMM(emp.saldoInicialHoras || 0)}</td>
+      <td>${formatoHHMM(saldoInicialPeriodo)}</td>
       <td>${formatoHHMM(ganadoPeriodo)}</td>
       <td>${formatoHHMM(gastadoPeriodo)}</td>
       <td>${formatoHHMM(saldoFinal)}</td>
@@ -748,19 +775,23 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const ultimaColumnaFechaDeducido = primeraColumnaFechaDeducido + fechasPeriodo.length - 1;
   const columnaAjusteFueraPeriodo = ultimaColumnaFechaAcumulado + 1;
   const filasBanco = empleados.map((emp, indice) => {
-    const propios = enPeriodo.filter(r => r.employeeId === emp.id);
+    const propios = enPeriodo.filter(r =>
+      r.employeeId === emp.id &&
+      (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    );
     const ganadoPeriodo = round2(propios.reduce((a, r) => a + gananciaBanco(r), 0));
     const gastadoPeriodo = round2(propios.reduce((a, r) => a + deduccionBanco(r), 0));
-    const saldoFinal = calcularBancoEmpleado(emp);
+    const saldoInicialPeriodo = calcularSaldoBancoInicioPeriodo(emp, desde, hasta);
+    const saldoFinal = round2(saldoInicialPeriodo + ganadoPeriodo - gastadoPeriodo);
     const filaExcel = filaInicialReportes + indice;
     const ajusteFueraPeriodo = round2(
-      saldoFinal - ((emp.saldoInicialHoras || 0) + ganadoPeriodo - gastadoPeriodo)
+      saldoFinal - (saldoInicialPeriodo + ganadoPeriodo - gastadoPeriodo)
     );
     const fila = {
       "N°": indice + 1,
       "Empleado": emp.nombre,
       "Cargo": emp.cargo || "",
-      "Saldo inicial": emp.saldoInicialHoras || 0,
+      "Saldo inicial": saldoInicialPeriodo,
       "Ganado en periodo": {
         formula: formulaSumaDuraciones(`${letraColumnaExcel(primeraColumnaFechaAcumulado)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaAcumulado)}${filaExcel}`),
         result: ganadoPeriodo
@@ -780,7 +811,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     fechasPeriodo.forEach((f, indiceFecha) => {
       const etiqueta = etiquetasFechasPeriodo[indiceFecha];
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === f);
-      if (!reg) {
+      if (!reg || (emp.saldoInicialFecha && f < emp.saldoInicialFecha)) {
         fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
         fila[etiqueta] = celdaAcumuladoTexto(reg);
@@ -796,7 +827,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     fechasPeriodo.forEach((f, indiceFecha) => {
       const etiqueta = etiquetasFechasPeriodo[indiceFecha];
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === f);
-      if (!reg) {
+      if (!reg || (emp.saldoInicialFecha && f < emp.saldoInicialFecha)) {
         fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
         fila[etiqueta] = celdaDeducidaTexto(reg);
@@ -808,7 +839,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       fila["Total periodo"] = {
         formula: formulaSumaDuraciones(`${letraColumnaExcel(primeraColumnaFechaDeducido)}${filaExcel}:${letraColumnaExcel(ultimaColumnaFechaDeducido)}${filaExcel}`),
         result: round2(enPeriodo
-          .filter(r => r.employeeId === emp.id)
+          .filter(r => r.employeeId === emp.id && (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha))
           .reduce((total, r) => total + deduccionBanco(r), 0))
       };
     return fila;
@@ -817,7 +848,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const ultimaFilaReportes = Math.max(filaInicialReportes, filaInicialReportes + empleados.length - 1);
   const totalGanadoPeriodo = round2(filasBanco.reduce((total, fila) => total + fila["Ganado en periodo"].result, 0));
   const totalGastadoPeriodo = round2(filasBanco.reduce((total, fila) => total + fila["Gastado en periodo"].result, 0));
-  const totalSaldoInicial = round2(empleados.reduce((total, emp) => total + (emp.saldoInicialHoras || 0), 0));
+  const totalSaldoInicial = round2(filasBanco.reduce((total, fila) => total + (fila["Saldo inicial"] || 0), 0));
   const totalSaldoFinal = round2(filasBanco.reduce((total, fila) => total + fila["Saldo final"].result, 0));
   const totalAjusteFueraPeriodo = round2(filasBanco.reduce((total, fila) => total + fila._AjusteFueraPeriodo, 0));
   const totalFilaBanco = {

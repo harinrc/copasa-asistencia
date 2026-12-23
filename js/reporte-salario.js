@@ -52,6 +52,10 @@ function motivo(r) {
 }
 
 function round2(n) { return Math.round(n * 100) / 100; }
+function deduccionSalario(r) {
+  if ((r.horasDeducidasSalario || 0) > 0) return round2(r.horasDeducidasSalario);
+  return r.tipo === "falta" ? 8 : 0;
+}
 
 function filasPeriodo() {
   const { desde, hasta } = getRangoFechas();
@@ -70,7 +74,10 @@ function render() {
     const nombre = emp ? emp.nombre : r.employeeNombre || "";
     const cargo = emp?.cargo || "";
     if (!coincideBusqueda(nombre, busqueda) && !coincideBusqueda(cargo, busqueda)) return;
-    const textoDeduccion = r.tipo === "falta" ? "1 día" : formatoHHMM(r.horasDeducidasSalario || 0);
+    const horasDeduccion = deduccionSalario(r);
+    const textoDeduccion = r.tipo === "falta" && horasDeduccion === 8
+      ? "1 día"
+      : formatoHHMM(horasDeduccion);
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${indice + 1}</td>
@@ -84,7 +91,7 @@ function render() {
   });
 
   const totalGeneral = round2(filasPeriodo().reduce((total, r) =>
-    total + (r.tipo === "falta" ? 8 : (r.horasDeducidasSalario || 0)), 0));
+    total + deduccionSalario(r), 0));
   const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
     <tr>
@@ -100,9 +107,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const filas = filasPeriodo().map((r, indice) => {
     const emp = empleados.find(e => e.id === r.employeeId);
     const filaExcel = indice + 3;
-    const horasDecimal = r.tipo === "falta"
-      ? 8
-      : (r.horasDeducidasSalario || 0);
+    const horasDecimal = deduccionSalario(r);
     return {
       "N°": indice + 1,
       "Empleado": emp ? emp.nombre : r.employeeNombre || "",
@@ -110,8 +115,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Fecha": r.fecha,
       "Motivo": motivo(r),
       "Horas deducidas": {
-        formula: `IF(E${filaExcel}="Falta injustificada",8/24,H${filaExcel})`,
-        result: r.tipo === "falta" ? 8 : horasDecimal
+        formula: `H${filaExcel}`,
+        result: horasDecimal
       },
       "Observaciones": r.observaciones || "",
       "_HorasDecimal": horasDecimal

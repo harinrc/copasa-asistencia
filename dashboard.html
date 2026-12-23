@@ -107,6 +107,11 @@
         <label for="buscar-banco">Buscar por nombre o cargo</label>
         <input type="search" id="buscar-banco" placeholder="Ej. Juan, Conductor..." />
       </div>
+      <p class="auth-hint" style="text-align:left;margin:0 0 0.75rem;">
+        El período se calcula desde el saldo al inicio hasta el saldo al cierre.
+        Los movimientos anteriores a la fecha del saldo inicial se conservan
+        como historial, pero no afectan el saldo.
+      </p>
       <p class="scroll-hint">← Desliza la tabla para ver todas las columnas →</p>
       <div class="table-scroll table-scroll-vertical">
       <table class="data-table" id="tabla-banco">
@@ -115,10 +120,10 @@
             <th>N°</th>
             <th>Empleado</th>
             <th>Cargo</th>
-            <th>Saldo inicial</th>
+            <th>Saldo al inicio del periodo</th>
             <th>Ganado en periodo</th>
             <th>Gastado en periodo</th>
-            <th>Saldo final</th>
+            <th>Saldo al cierre del periodo</th>
             <th>Días disponibles</th>
             <th>Días gozados</th>
           </tr>

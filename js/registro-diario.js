@@ -104,19 +104,28 @@ function horasJornadaEsperada(fecha) {
 
 // ---------------- Saldo del banco de horas (para avisar deudas) ----------------
 function gananciaBanco(r) { return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0); }
+function deduccionBanco(r) {
+  if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
+  if (r.tipo === "a_cuenta_acumulado") return 8;
+  if (r.coberturaTardanza === "acumulado") {
+    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
+  }
+  return 0;
+}
 
 // Saldo del banco de un empleado justo ANTES de una fecha (no incluye ese día),
 // para poder avisar si ya debe horas antes de deducirle más.
 function saldoBancoAntesDe(empId, fecha) {
   const emp = empleados.find(e => e.id === empId);
   if (!emp) return 0;
+  if (emp.saldoInicialFecha && fecha < emp.saldoInicialFecha) return 0;
   const relevantes = registros.filter(r =>
     r.employeeId === empId &&
     (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha) &&
     r.fecha < fecha
   );
   const ganado = relevantes.reduce((a, r) => a + gananciaBanco(r), 0);
-  const gastado = relevantes.reduce((a, r) => a + (r.horasDeducidasBanco || 0), 0);
+  const gastado = relevantes.reduce((a, r) => a + deduccionBanco(r), 0);
   return round2((emp.saldoInicialHoras || 0) + ganado - gastado);
 }
 
@@ -314,12 +323,13 @@ function renderRegistroDiario() {
       r.fecha <= fecha &&
       (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
     );
+    const saldoBaseActivo = !emp.saldoInicialFecha || fecha >= emp.saldoInicialFecha;
     const acumuladoHastaFecha = round2(
-      (emp.saldoInicialHoras || 0) +
+      (saldoBaseActivo ? (emp.saldoInicialHoras || 0) : 0) +
       registrosHastaFecha.reduce((total, r) =>
         total + (r.horasAcumuladasEntrada || 0) +
         (r.horasAcumuladasSalidas || 0) -
-        (r.horasDeducidasBanco || 0), 0)
+        deduccionBanco(r), 0)
     );
 
     if (!regReal) {
@@ -345,7 +355,7 @@ function renderRegistroDiario() {
     } else {
       const reg = regReal;
       const esNormal = reg.tipo === "normal";
-      const totalDia = (reg.horasAcumuladasEntrada || 0) + (reg.horasAcumuladasSalidas || 0) - (reg.horasDeducidasBanco || 0);
+      const totalDia = gananciaBanco(reg) - deduccionBanco(reg);
       tr.innerHTML = `
         <td>${indice + 1}</td>
         <td>${escapeHtml(emp.cargo || "")}</td>
@@ -378,9 +388,7 @@ function renderRegistroDiario() {
     total.salidaTemprano += reg.salidaTempranoHoras || 0;
     total.entrada += reg.horasAcumuladasEntrada || 0;
     total.salida += reg.horasAcumuladasSalidas || 0;
-    total.control += (reg.horasAcumuladasEntrada || 0) +
-      (reg.horasAcumuladasSalidas || 0) -
-      (reg.horasDeducidasBanco || 0);
+    total.control += gananciaBanco(reg) - deduccionBanco(reg);
     return total;
   }, { llegadaTarde: 0, salidaTemprano: 0, entrada: 0, salida: 0, control: 0 });
   const tabla = document.getElementById("tabla-registro-diario");

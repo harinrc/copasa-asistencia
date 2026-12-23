@@ -88,14 +88,36 @@ function celdaAcumulado(reg) {
   }
 }
 
-function calcularBancoEmpleado(emp) {
+function calcularBancoEmpleado(emp, hasta = null) {
+  if (hasta && emp.saldoInicialFecha && hasta < emp.saldoInicialFecha) return 0;
   const relevantes = registros.filter(r =>
     r.employeeId === emp.id &&
-    (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha) &&
+    (!hasta || r.fecha <= hasta)
   );
   const ganado = relevantes.reduce((a, r) => a + gananciaBanco(r), 0);
   const gastado = relevantes.reduce((a, r) => a + deduccionBanco(r), 0);
-  return round2((emp.saldoInicialHoras || 0) + ganado - gastado);
+  const saldoInicial = !hasta || !emp.saldoInicialFecha || hasta >= emp.saldoInicialFecha
+    ? (emp.saldoInicialHoras || 0)
+    : 0;
+  return round2(saldoInicial + ganado - gastado);
+}
+
+function calcularSaldoBancoInicioPeriodo(emp, desde, hasta = null) {
+  if (!desde) return emp.saldoInicialHoras || 0;
+  if (emp.saldoInicialFecha && desde < emp.saldoInicialFecha) {
+    if (hasta && hasta < emp.saldoInicialFecha) return 0;
+    return emp.saldoInicialHoras || 0;
+  }
+  const anteriores = registros.filter(r =>
+    r.employeeId === emp.id &&
+    r.fecha < desde &&
+    (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+  );
+  return round2(
+    (emp.saldoInicialHoras || 0) +
+    anteriores.reduce((total, r) => total + gananciaBanco(r) - deduccionBanco(r), 0)
+  );
 }
 
 function renderGrid() {
@@ -106,7 +128,7 @@ function renderGrid() {
   const tabla = document.getElementById("grid-acumulado");
   const thead = tabla.querySelector("thead tr");
   const tbody = tabla.querySelector("tbody");
-  const columnasResumen = ["Saldo inicial", "Ganado periodo", "Gastado periodo", "Total acumulado", "Días disp.", "Total periodo"];
+  const columnasResumen = ["Saldo al inicio", "Ganado periodo", "Gastado periodo", "Saldo al cierre", "Días disp.", "Neto periodo"];
 
   thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${columnasResumen.map(c => `<th>${c}</th>`).join("")}${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}`;
 
@@ -116,20 +138,29 @@ function renderGrid() {
     .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
     .forEach((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
-    const enPeriodo = propios.filter(r => r.fecha >= fechas[0] && r.fecha <= fechas[fechas.length - 1]);
+    const enPeriodo = propios.filter(r =>
+      r.fecha >= fechas[0] &&
+      r.fecha <= fechas[fechas.length - 1] &&
+      (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    );
     const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
     const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + deduccionBanco(r), 0));
-    const saldoTotal = calcularBancoEmpleado(emp);
+    const saldoInicialPeriodo = calcularSaldoBancoInicioPeriodo(emp, fechas[0], fechas[fechas.length - 1]);
+    const saldoTotal = calcularBancoEmpleado(emp, fechas[fechas.length - 1]);
+    const netoPeriodo = round2(ganadoPeriodo - gastadoPeriodo);
     const resumenHtml = `
-      <td class="resumen">${formatoHHMM(emp.saldoInicialHoras || 0)}</td>
+      <td class="resumen">${formatoHHMM(saldoInicialPeriodo)}</td>
       <td class="resumen">${formatoHHMM(ganadoPeriodo)}</td>
       <td class="resumen">${formatoHHMM(gastadoPeriodo)}</td>
       <td class="resumen">${formatoHHMM(saldoTotal)}</td>
       <td class="resumen">${formatoDiasHoras(saldoTotal)}</td>
-      <td class="resumen">${formatoHHMM(ganadoPeriodo)}</td>`;
+      <td class="resumen">${formatoHHMM(netoPeriodo)}</td>`;
 
     const celdas = fechas.map(f => {
       const reg = propios.find(r => r.fecha === f);
+      if (emp.saldoInicialFecha && f < emp.saldoInicialFecha) {
+        return `<td class="celda-vacia">—</td>`;
+      }
       const { texto, clase } = celdaAcumulado(reg);
       return `<td class="${clase}">${texto}</td>`;
     }).join("");
@@ -142,9 +173,23 @@ function renderGrid() {
   const totalesDia = fechas.map(fecha => {
     return registros
       .filter(r => r.fecha === fecha)
-      .reduce((total, r) => total + gananciaBanco(r), 0);
+      .reduce((total, r) => {
+        const emp = empleados.find(e => e.id === r.employeeId);
+        return emp?.saldoInicialFecha && fecha < emp.saldoInicialFecha
+          ? total
+          : total + gananciaBanco(r);
+      }, 0);
   });
   const totalGeneral = round2(totalesDia.reduce((total, horas) => total + horas, 0));
+  const netoGeneral = round2(empleados.reduce((total, emp) => {
+    const periodo = registros.filter(r =>
+      r.employeeId === emp.id &&
+      r.fecha >= fechas[0] &&
+      r.fecha <= fechas[fechas.length - 1] &&
+      (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    );
+    return total + periodo.reduce((saldo, r) => saldo + gananciaBanco(r) - deduccionBanco(r), 0);
+  }, 0));
   const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
     <tr>
@@ -152,7 +197,7 @@ function renderGrid() {
       <td>TOTAL</td>
       <td></td>
       ${columnasResumen.map((columna, indice) => {
-        if (indice === 5) return `<td>${formatoHHMM(totalGeneral)}</td>`;
+        if (indice === 5) return `<td>${formatoHHMM(netoGeneral)}</td>`;
         if (indice === 1) return `<td>${formatoHHMM(totalGeneral)}</td>`;
         return "<td></td>";
       }).join("")}
@@ -181,21 +226,27 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   const filaInicial = 3;
   const primeraFechaColumna = 9;
   const ultimaFechaColumna = primeraFechaColumna + fechas.length - 1;
-  const columnaGastadoOculta = ultimaFechaColumna + 1;
-  const columnaAjusteOculta = ultimaFechaColumna + 2;
+  const columnaNetoPeriodo = ultimaFechaColumna + 1;
+  const columnaGastadoOculta = ultimaFechaColumna + 2;
+  const columnaAjusteOculta = ultimaFechaColumna + 3;
   const filas = empleados.map((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
-    const enPeriodo = propios.filter(r => r.fecha >= desde && r.fecha <= hasta);
-    const saldoTotal = calcularBancoEmpleado(emp);
+    const enPeriodo = propios.filter(r =>
+      r.fecha >= desde &&
+      r.fecha <= hasta &&
+      (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
+    );
+    const saldoInicialPeriodo = calcularSaldoBancoInicioPeriodo(emp, desde, hasta);
+    const saldoTotal = calcularBancoEmpleado(emp, hasta);
     const filaExcel = filaInicial + indice;
     const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + deduccionBanco(r), 0));
     const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
-    const saldoInicial = emp.saldoInicialHoras || 0;
+    const netoPeriodo = round2(ganadoPeriodo - gastadoPeriodo);
     const fila = {
       "N°": indice + 1,
       "Empleado": emp.nombre,
       "Cargo": emp.cargo || "",
-      "Saldo inicial": saldoInicial,
+      "Saldo inicial": saldoInicialPeriodo,
       "Ganado periodo": {
         formula: formulaSumaDuraciones(`${letraColumna(primeraFechaColumna)}${filaExcel}:${letraColumna(ultimaFechaColumna)}${filaExcel}`),
         result: ganadoPeriodo
@@ -209,13 +260,17 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         result: saldoTotal
       },
       "Días disponibles": formatoDiasHoras(saldoTotal),
+      "Neto periodo": {
+        formula: `ROUND((E${filaExcel}-F${filaExcel})*24,2)/24`,
+        result: netoPeriodo
+      },
       "_GastadoPeriodo": gastadoPeriodo,
-      "_AjusteFueraPeriodo": round2(saldoTotal - (saldoInicial + ganadoPeriodo - gastadoPeriodo))
+      "_AjusteFueraPeriodo": round2(saldoTotal - (saldoInicialPeriodo + ganadoPeriodo - gastadoPeriodo))
     };
     fechas.forEach((f, indiceFecha) => {
       const etiqueta = etiquetasFechas[indiceFecha];
       const reg = propios.find(r => r.fecha === f);
-      if (!reg) {
+      if (!reg || (emp.saldoInicialFecha && f < emp.saldoInicialFecha)) {
         fila[etiqueta] = "";
       } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
         fila[etiqueta] = celdaAcumulado(reg).texto;
@@ -229,7 +284,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     "N°": "",
     "Empleado": "TOTAL",
     "Cargo": "",
-    "Saldo inicial": round2(empleados.reduce((total, emp) => total + (emp.saldoInicialHoras || 0), 0)),
+    "Saldo inicial": round2(filas.reduce((total, fila) => total + (fila["Saldo inicial"] || 0), 0)),
     "Ganado periodo": {
       formula: formulaSumaDuraciones(`E${filaInicial}:E${Math.max(filaInicial, filaInicial + filas.length - 1)}`),
       result: round2(filas.reduce((total, fila) => total + (fila["Ganado periodo"]?.result || 0), 0))
@@ -243,6 +298,10 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       result: round2(filas.reduce((total, fila) => total + (fila["Saldo final"]?.result || 0), 0))
     },
     "Días disponibles": "",
+    "Neto periodo": {
+      formula: `SUM(${letraColumna(columnaNetoPeriodo)}${filaInicial}:${letraColumna(columnaNetoPeriodo)}${Math.max(filaInicial, filaInicial + filas.length - 1)})`,
+      result: round2(filas.reduce((total, fila) => total + (fila["Neto periodo"]?.result || 0), 0))
+    },
     "_GastadoPeriodo": "",
     "_AjusteFueraPeriodo": round2(filas.reduce((total, fila) => total + fila._AjusteFueraPeriodo, 0))
   };
@@ -270,7 +329,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         columnas: [
           "N°", "Empleado", "Cargo", "Saldo inicial", "Ganado periodo",
           "Gastado periodo", "Saldo final", "Días disponibles",
-          ...etiquetasFechas,
+          ...etiquetasFechas, "Neto periodo",
           "_GastadoPeriodo", "_AjusteFueraPeriodo"
         ],
         columnasOcultas: ["_GastadoPeriodo", "_AjusteFueraPeriodo"],
@@ -279,6 +338,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "Ganado periodo": FORMATO_DURACION_EXCEL,
           "Gastado periodo": FORMATO_DURACION_EXCEL,
           "Saldo final": FORMATO_DURACION_EXCEL,
+          "Neto periodo": FORMATO_DURACION_EXCEL,
           "_GastadoPeriodo": FORMATO_DURACION_EXCEL,
           "_AjusteFueraPeriodo": FORMATO_DURACION_EXCEL,
           ...Object.fromEntries(etiquetasFechas.map(etiqueta => [etiqueta, FORMATO_DURACION_EXCEL]))
