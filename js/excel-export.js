@@ -426,16 +426,193 @@ function etiquetaFechaExportacion(fecha) {
   return `${fecha.getDate()}-${MESES_CORTOS[fecha.getMonth()]}`;
 }
 
-// hojas: [{
-//   nombre: "12-09",                 // nombre de la pestaña
-//   titulo: "REPORTE DE ... 2026.",  // opcional: título centrado arriba (fusiona todas las columnas)
-//   columnas: ["Cargo", "Nombre"...] // opcional: orden fijo de columnas (si no, se infiere de la primera fila normal)
-//   especialDesde: 2,                // opcional: desde qué columna (0-based) se fusiona la franja especial
-//   filas: [
-//     { "Cargo": "...", "Nombre": "...", ... },                                   // fila normal
-//     { "Cargo": "...", "Nombre": "...", _especial: { texto: "SUBSIDIO", color: "FF8BC34A" } } // fila especial
-//   ]
-// }, ...]
+function escribirHojaAsistenciaPeriodo(wb, hoja) {
+  const ws = wb.addWorksheet(hoja.nombre.slice(0, 31), {
+    views: [{ state: "frozen", xSplit: 4, ySplit: 5, topLeftCell: "E6" }]
+  });
+  ws.properties.tabColor = { argb: hoja.colorPestana || COLOR_TITULO };
+
+  const fechas = hoja.fechas || [];
+  const columnaAvisos = 5 + fechas.length * 3;
+  const ultimaColumna = columnaAvisos;
+  const borde = { style: "thin", color: { argb: "FF7F7F7F" } };
+  const rellenoTitulo = { type: "pattern", pattern: "solid", fgColor: { argb: "FF7A1722" } };
+  const rellenoEncabezado = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4E3E5" } };
+  const rellenoHoras = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF6D9DC" } };
+  const alinearCentro = { horizontal: "center", vertical: "middle", wrapText: true };
+
+  ws.getColumn(1).width = 7;
+  ws.getColumn(2).width = 34;
+  ws.getColumn(3).width = 22;
+  ws.getColumn(4).width = 16;
+  ws.getColumn(columnaAvisos).width = 52;
+  fechas.forEach((fecha, indice) => {
+    const primeraColumna = 5 + indice * 3;
+    ws.getColumn(primeraColumna).width = 14;
+    ws.getColumn(primeraColumna + 1).width = 14;
+    ws.getColumn(primeraColumna + 2).width = 15;
+  });
+
+  ws.mergeCells(1, 1, 1, 4);
+  ws.getCell(1, 1).value = hoja.titulo;
+  ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: "FFFFFFFF" } };
+  ws.getCell(1, 1).alignment = { vertical: "middle", horizontal: "left" };
+  ws.getRow(1).height = 30;
+  for (let columna = 1; columna <= 4; columna++) {
+    ws.getCell(1, columna).fill = rellenoTitulo;
+    ws.getCell(1, columna).border = { top: borde, bottom: borde, left: borde, right: borde };
+  }
+
+  ws.mergeCells(2, 1, 2, 4);
+  ws.getCell(2, 1).value = hoja.periodo || "";
+  ws.getCell(2, 1).font = { bold: true, color: { argb: "FF7A1722" } };
+  ws.getCell(2, 1).alignment = { vertical: "middle", horizontal: "left" };
+  ws.mergeCells(3, 1, 3, 4);
+  ws.getCell(3, 1).value = "Las horas extras muestran el tiempo acumulado; las deducciones y saldos por colaborador están en sus hojas respectivas.";
+  ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: "FF555555" } };
+  ws.getCell(3, 1).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+  ws.getRow(2).height = 22;
+  ws.getRow(3).height = 28;
+
+  const encabezadosFijos = ["N.º", "NOMBRES Y APELLIDOS", "CARGO", "TOTAL DE HORAS"];
+  encabezadosFijos.forEach((texto, indice) => {
+    const columna = indice + 1;
+    ws.mergeCells(4, columna, 5, columna);
+    const celda = ws.getCell(4, columna);
+    celda.value = texto;
+    celda.font = { bold: true, size: 10, color: { argb: "FF3F1D22" } };
+    celda.fill = indice === 3 ? rellenoHoras : rellenoEncabezado;
+    celda.alignment = alinearCentro;
+    celda.border = { top: borde, bottom: borde, left: borde, right: borde };
+  });
+
+  fechas.forEach((fecha, indice) => {
+    const fechaActual = new Date(`${fecha.fecha}T00:00:00`);
+    const primeraColumna = 5 + indice * 3;
+    const filaGrupo = ws.getRow(4);
+    ws.mergeCells(4, primeraColumna, 4, primeraColumna + 2);
+    const tituloFecha = `${DIAS_SEMANA[fechaActual.getDay()]} - ${String(fechaActual.getDate()).padStart(2, "0")}/${String(fechaActual.getMonth() + 1).padStart(2, "0")}/${fechaActual.getFullYear()}`;
+    const celdaGrupo = filaGrupo.getCell(primeraColumna);
+    celdaGrupo.value = tituloFecha;
+    celdaGrupo.font = { bold: true, size: 9, color: { argb: "FF3F1D22" } };
+    celdaGrupo.fill = rellenoEncabezado;
+    celdaGrupo.alignment = alinearCentro;
+    celdaGrupo.border = { top: borde, bottom: borde, left: borde, right: borde };
+
+    ["ENTRADA", "SALIDA", "HORAS EXTRAS"].forEach((texto, subindice) => {
+      const celda = ws.getCell(5, primeraColumna + subindice);
+      celda.value = texto;
+      celda.font = { bold: true, size: 9, color: { argb: "FF3F1D22" } };
+      celda.fill = subindice === 2 ? rellenoHoras : rellenoEncabezado;
+      celda.alignment = alinearCentro;
+      celda.border = { top: borde, bottom: borde, left: borde, right: borde };
+    });
+  });
+
+  ws.mergeCells(4, columnaAvisos, 5, columnaAvisos);
+  const encabezadoAvisos = ws.getCell(4, columnaAvisos);
+  encabezadoAvisos.value = "AVISOS Y OBSERVACIONES";
+  encabezadoAvisos.font = { bold: true, size: 10, color: { argb: "FF3F1D22" } };
+  encabezadoAvisos.fill = rellenoEncabezado;
+  encabezadoAvisos.alignment = alinearCentro;
+  encabezadoAvisos.border = { top: borde, bottom: borde, left: borde, right: borde };
+  ws.getRow(4).height = 28;
+  ws.getRow(5).height = 28;
+
+  const filaInicial = 6;
+  const filas = hoja.filas || [];
+  filas.forEach((datos, indiceFila) => {
+    const numeroFila = filaInicial + indiceFila;
+    const fila = ws.getRow(numeroFila);
+    const rellenoFila = indiceFila % 2 === 1
+      ? { type: "pattern", pattern: "solid", fgColor: { argb: COLOR_FRANJA } }
+      : { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
+    const aviso = datos["Avisos y observaciones"] || "";
+    fila.height = Math.min(90, Math.max(24, 18 * Math.ceil(String(aviso).length / 52)));
+
+    const valoresFijos = [
+      datos["N°"],
+      datos["Nombres y apellidos"],
+      datos.Cargo,
+      datos["Total de horas"]
+    ];
+    valoresFijos.forEach((valor, indice) => {
+      const celda = fila.getCell(indice + 1);
+      celda.value = normalizarValorExcel(valor, indice === 3 ? FORMATO_DURACION_EXCEL : "");
+      celda.font = { size: 10, color: { argb: "FF000000" } };
+      celda.fill = indice === 3 ? rellenoHoras : rellenoFila;
+      celda.alignment = { horizontal: indice === 1 ? "left" : "center", vertical: "middle", wrapText: true };
+      celda.border = { top: borde, bottom: borde, left: borde, right: borde };
+      if (indice === 3) celda.numFmt = FORMATO_DURACION_EXCEL;
+    });
+
+    fechas.forEach((fecha, indiceFecha) => {
+      const primeraColumna = 5 + indiceFecha * 3;
+      const claves = [fecha.entrada, fecha.salida, fecha.extras];
+      claves.forEach((clave, indiceSubcolumna) => {
+        const celda = fila.getCell(primeraColumna + indiceSubcolumna);
+        celda.value = normalizarValorExcel(
+          datos[clave],
+          indiceSubcolumna === 2 ? FORMATO_DURACION_EXCEL : "hh:mm AM/PM"
+        );
+        celda.font = { size: 9, color: { argb: "FF000000" } };
+        celda.fill = indiceSubcolumna === 2 ? rellenoHoras : rellenoFila;
+        celda.alignment = alinearCentro;
+        celda.border = { top: borde, bottom: borde, left: borde, right: borde };
+        if (indiceSubcolumna === 2) celda.numFmt = FORMATO_DURACION_EXCEL;
+        else celda.numFmt = "hh:mm AM/PM";
+      });
+
+      const colorEspecial = datos._especiales?.[indiceFecha];
+      if (colorEspecial) {
+        for (let columna = primeraColumna; columna <= primeraColumna + 2; columna++) {
+          fila.getCell(columna).fill = { type: "pattern", pattern: "solid", fgColor: { argb: colorEspecial } };
+        }
+        ws.mergeCells(numeroFila, primeraColumna, numeroFila, primeraColumna + 2);
+        fila.getCell(primeraColumna).alignment = alinearCentro;
+        fila.getCell(primeraColumna).font = { size: 9, color: { argb: "FF000000" } };
+      }
+    });
+
+    const celdaAvisos = fila.getCell(columnaAvisos);
+    celdaAvisos.value = aviso;
+    celdaAvisos.font = { size: 9, color: { argb: "FF000000" } };
+    celdaAvisos.fill = aviso
+      ? { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } }
+      : rellenoFila;
+    celdaAvisos.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+    celdaAvisos.border = { top: borde, bottom: borde, left: borde, right: borde };
+  });
+
+  const filaTotal = ws.getRow(filaInicial + filas.length);
+  filaTotal.height = 26;
+  filaTotal.getCell(2).value = "TOTAL DEL PERIODO";
+  filaTotal.getCell(4).value = filas.length
+    ? { formula: `SUM(D${filaInicial}:D${filaInicial + filas.length - 1})`, result: null }
+    : 0;
+  filaTotal.getCell(4).numFmt = FORMATO_DURACION_EXCEL;
+  for (let columna = 1; columna <= ultimaColumna; columna++) {
+    const celda = filaTotal.getCell(columna);
+    celda.font = { bold: true, size: 10, color: { argb: "FF7F1D1D" } };
+    celda.fill = rellenoHoras;
+    celda.border = { top: { style: "medium", color: { argb: "FFD62839" } }, bottom: borde, left: borde, right: borde };
+    celda.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  }
+  fechas.forEach((fecha, indice) => {
+    const columna = 7 + indice * 3;
+    const letra = ws.getColumn(columna).letter;
+    filaTotal.getCell(columna).value = filas.length
+      ? { formula: `SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`, result: null }
+      : 0;
+    filaTotal.getCell(columna).numFmt = FORMATO_DURACION_EXCEL;
+  });
+
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  ws.views = [{ state: "frozen", xSplit: 4, ySplit: 5, topLeftCell: "E6" }];
+}
+
+// Cada elemento define una hoja simple o, con tipo "asistencia-periodo",
+// una planilla con fechas agrupadas y tres columnas por día.
 export async function exportarExcelBonito(hojas, nombreArchivo) {
   if (hojas.some((hoja) => hoja.usarPlantilla)) {
     try {
@@ -457,6 +634,11 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
   wb.calcProperties.fullCalcOnLoad = true;
 
   hojas.forEach((hoja) => {
+    if (hoja.tipo === "asistencia-periodo") {
+      escribirHojaAsistenciaPeriodo(wb, hoja);
+      return;
+    }
+
     const { nombre, titulo } = hoja;
     const filas = hoja.filas && hoja.filas.length ? hoja.filas : [{ "Sin datos": "Sin registros en este periodo" }];
     const filaModelo = filas.find((f) => !f._especial) || filas[0];

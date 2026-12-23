@@ -49,8 +49,8 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
 
 - [dashboard.html](dashboard.html) — Empleados (alta/edición) + resumen del
   banco de horas + exportar a Excel.
-- [registro-diario.html](registro-diario.html) — la hoja del día (equivalente
-  a las pestañas "09-09", "08-09" del Excel), con navegación ← Hoy →.
+- [registro-diario.html](registro-diario.html) — la hoja del día, con
+  navegación ← Hoy →.
 - [configuracion.html](configuracion.html) — horario estándar (lunes-viernes
   y sábado).
 - [temporadas.html](temporadas.html) — rangos de fechas de pago de horas
@@ -72,9 +72,8 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
 - **Empleados**: alta, edición y baja del personal de bodega, con su **saldo
   inicial** del banco de horas (para migrar lo que ya tenían acumulado en el
   Excel).
-- **Registro diario** (una fila por empleado y fecha, igual que las pestañas
-  "09-09", "08-09" del Excel): **el horario configurado se aplica
-  automáticamente a todo el personal activo** (se ve como "Normal" con 0
+- **Registro diario** (una fila por empleado y fecha): **el horario configurado
+  se aplica automáticamente a todo el personal activo** (se ve como "Normal" con 0
   horas de más/de menos sin necesidad de crear nada). Solo edita las
   excepciones del día: alguien con vacaciones, subsidio, permiso, horas
   acumuladas, llegada tarde, salida temprano, etc. Cálculo automático de:
@@ -129,7 +128,10 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
   `Aprobado` → `En vacaciones` (mientras dura) → `Ya estuvo de vacaciones`
   (al terminar). Cada año usa su propio registro, así que el periodo
   siguiente siempre empieza en `Pendiente` para todos sin arrastrar nada.
-- **Exportar a Excel** en cada reporte, lista para enviar a Recursos Humanos.
+- **Exportar a Excel** en cada reporte. El reporte general organiza la
+  asistencia del periodo en una sola planilla, con columnas por fecha,
+  avisos/observaciones por colaborador y hojas separadas para horas
+  acumuladas y deducidas.
 - **Roles**: el primer usuario que se registra queda como `admin` (edita
   todo). Los siguientes quedan como `empleado` (solo lectura).
 - **Tiempo real**: todos los usuarios conectados ven los cambios sin recargar

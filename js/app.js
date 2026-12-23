@@ -475,9 +475,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   if (!desde || !hasta) return alert("Elige la fecha 'Desde' y 'Hasta' del periodo primero.");
   const enPeriodo = registrosFiltrados(desde, hasta);
 
-  // Una pestaña por cada día del periodo (igual que el Excel original: 09-09,
-  // 08-09, etc.), con todos los colaboradores activos y el horario aplicado
-  // por defecto cuando nadie editó nada ese día.
+  // Preparar los registros por día con las mismas reglas de horario y horas
+  // que se usan en el control diario.
   const fechasPeriodo = listarFechas(desde, hasta);
   const etiquetasFechasPeriodo = etiquetasFechasExcel(fechasPeriodo);
   const nombresUsados = new Set();
@@ -617,6 +616,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     };
 
     return {
+      fecha,
       nombre: nombreHoja,
       titulo,
       tituloColumna: 5,
@@ -635,6 +635,67 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       totalFila,
       filas
     };
+  });
+
+  const columnasPorFecha = fechasPeriodo.map((fecha, indice) => ({
+    fecha,
+    entrada: `dia${indice}Entrada`,
+    salida: `dia${indice}Salida`,
+    extras: `dia${indice}Extras`
+  }));
+  const empleadosActivos = empleados.filter(emp => emp.activo !== false);
+  const filasAsistencia = empleadosActivos.map((emp, indiceEmpleado) => {
+    const fila = {
+      "N°": indiceEmpleado + 1,
+      "Nombres y apellidos": emp.nombre,
+      "Cargo": emp.cargo || "",
+      "Total de horas": 0,
+      "Avisos y observaciones": "",
+      _especiales: {}
+    };
+    const avisos = [];
+
+    hojasPorDia.forEach((hoja, indiceFecha) => {
+      const columnas = columnasPorFecha[indiceFecha];
+      const datosDia = hoja.filas[indiceEmpleado];
+      const reg = registros.find(r => r.employeeId === emp.id && r.fecha === hoja.fecha);
+      if (!reg || !datosDia) return;
+      const fechaAviso = hoja.fecha.split("-").reverse().join("/");
+
+      if (datosDia._especial) {
+        fila[columnas.entrada] = datosDia._especial.texto;
+        fila._especiales[indiceFecha] = datosDia._especial.color;
+        avisos.push(`${fechaAviso}: ${datosDia._especial.texto}`);
+      } else if (reg.tipo === "normal") {
+        fila[columnas.entrada] = datosDia.Entrada;
+        fila[columnas.salida] = datosDia.Salida;
+        const horasExtras = (datosDia["HORAS ACUMULADAS ENTRADA"]?.result || 0)
+          + (datosDia["HORAS ACUMULADAS SALIDAS"]?.result || 0)
+          + (reg.horasExtraPagadas || 0);
+        fila[columnas.extras] = horasExtras || "";
+        fila["Total de horas"] += horasExtras;
+
+        if ((reg.horasExtraPagadas || 0) > 0) {
+          avisos.push(`${fechaAviso}: horas extras pagadas ${formatoHHMM(reg.horasExtraPagadas)}`);
+        }
+        if ((reg.llegadaTardeHoras || 0) > 0) {
+          avisos.push(`${fechaAviso}: llegada tarde ${formatoHHMM(reg.llegadaTardeHoras)}`);
+        }
+        if ((reg.salidaTempranoHoras || 0) > 0) {
+          avisos.push(`${fechaAviso}: salida antes de hora ${formatoHHMM(reg.salidaTempranoHoras)}`);
+        }
+        const horasDeducidas = deduccionBanco(reg);
+        if (horasDeducidas > 0) {
+          avisos.push(`${fechaAviso}: deducción de ${formatoHHMM(horasDeducidas)} del control de horas`);
+        }
+      }
+
+      if (reg.observaciones) avisos.push(`${fechaAviso}: ${reg.observaciones}`);
+    });
+
+    fila["Total de horas"] = round2(fila["Total de horas"]);
+    fila["Avisos y observaciones"] = avisos.join(" | ");
+    return fila;
   });
 
   // Igual que las páginas "Acumuladas"/"Deducidas": una fila por colaborador
@@ -821,7 +882,15 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   btn.textContent = "Generando...";
   try {
     await exportarExcelBonito([
-      ...hojasPorDia,
+      {
+        tipo: "asistencia-periodo",
+        nombre: "Asistencia por periodo",
+        titulo: `REPORTE DE ASISTENCIA DEL ${desde} AL ${hasta}.`,
+        periodo: `Período: ${desde} al ${hasta}`,
+        fechas: columnasPorFecha,
+        filas: filasAsistencia,
+        colorPestana: "FF8F101F"
+      },
       {
         nombre: "Reporte de Acumulado",
         titulo: `REPORTE DE CONTROL DE HORAS DEL ${desde} AL ${hasta}.`,
