@@ -928,7 +928,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     const referenciasHorasAcumuladas = fechasPeriodo
       .map((fecha, indiceFecha) => ({ fecha, indiceFecha }))
       .filter(({ fecha }) => !emp.saldoInicialFecha || fecha >= emp.saldoInicialFecha)
-      .map(({ indiceFecha }) => `${letraColumnaExcel(7 + indiceFecha * 3)}${filaExcelAsistencia}`);
+      .map(({ indiceFecha }) => `'Asistencia por periodo'!${letraColumnaExcel(7 + indiceFecha * 3)}${filaExcelAsistencia}`);
     const formulaHorasAcumuladas = referenciasHorasAcumuladas.length
       ? formulaSumaDuraciones(referenciasHorasAcumuladas.join(","))
       : "0";
