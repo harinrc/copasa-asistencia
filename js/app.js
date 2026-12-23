@@ -678,6 +678,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Cargo": emp.cargo || "",
       "Total de horas": 0,
       "Avisos y observaciones": "",
+      _employeeId: emp.id,
       _especiales: {}
     };
     const avisos = [];
@@ -696,11 +697,10 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       } else if (reg.tipo === "normal") {
         fila[columnas.entrada] = datosDia.Entrada;
         fila[columnas.salida] = datosDia.Salida;
-        const horasExtras = (datosDia["HORAS ACUMULADAS ENTRADA"]?.result || 0)
-          + (datosDia["HORAS ACUMULADAS SALIDAS"]?.result || 0)
-          + (reg.horasExtraPagadas || 0);
-        fila[columnas.extras] = horasExtras || "";
-        fila["Total de horas"] += horasExtras;
+        const horasAcumuladas = (datosDia["HORAS ACUMULADAS ENTRADA"]?.result || 0)
+          + (datosDia["HORAS ACUMULADAS SALIDAS"]?.result || 0);
+        fila[columnas.extras] = horasAcumuladas || "";
+        fila["Total de horas"] += horasAcumuladas;
 
         if ((reg.horasExtraPagadas || 0) > 0) {
           avisos.push(`${fechaAviso}: horas extras pagadas ${formatoHHMM(reg.horasExtraPagadas)}`);
@@ -907,12 +907,82 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       };
   });
 
+  const avisosPorEmpleado = new Map(
+    filasAsistencia.map(fila => [fila._employeeId, fila["Avisos y observaciones"]])
+  );
+  const filasResumenPeriodo = empleados.map((emp, indice) => {
+    const filaBanco = filasBanco[indice];
+    const registrosEmpleadoPeriodo = enPeriodo.filter(reg => reg.employeeId === emp.id);
+    const horasExtraPagadas = round2(registrosEmpleadoPeriodo.reduce(
+      (total, reg) => total + (reg.horasExtraPagadas || 0), 0
+    ));
+    const horasSalario = round2(registrosEmpleadoPeriodo.reduce(
+      (total, reg) => total + ((reg.horasDeducidasSalario || 0) || (reg.tipo === "falta" ? 8 : 0)), 0
+    ));
+    const horasVacaciones = round2(registrosEmpleadoPeriodo.reduce(
+      (total, reg) => total + deduccionVacaciones(reg), 0
+    ));
+    const filaExcelBanco = filaInicialReportes + indice;
+    const filaExcelAsistencia = 6 + indice;
+    const filaExcelResumen = 12 + indice;
+    const referenciasHorasAcumuladas = fechasPeriodo
+      .map((fecha, indiceFecha) => ({ fecha, indiceFecha }))
+      .filter(({ fecha }) => !emp.saldoInicialFecha || fecha >= emp.saldoInicialFecha)
+      .map(({ indiceFecha }) => `${letraColumnaExcel(7 + indiceFecha * 3)}${filaExcelAsistencia}`);
+    const formulaHorasAcumuladas = referenciasHorasAcumuladas.length
+      ? formulaSumaDuraciones(referenciasHorasAcumuladas.join(","))
+      : "0";
+    const columnaTotalDeducido = letraColumnaExcel(4 + fechasPeriodo.length);
+
+    return {
+      "N°": indice + 1,
+      "Colaborador": emp.nombre,
+      "Cargo": emp.cargo || "",
+      "Horas acumuladas": {
+        formula: formulaHorasAcumuladas,
+        result: filaBanco["Ganado en periodo"].result
+      },
+      "Deducciones banco": {
+        formula: `'Reporte de horas deducidos'!${columnaTotalDeducido}${filaExcelBanco}`,
+        result: filaBanco["Gastado en periodo"].result
+      },
+      "Neto banco": {
+        formula: `ROUND((D${filaExcelResumen}-E${filaExcelResumen})*24,2)/24`,
+        result: round2(filaBanco["Ganado en periodo"].result - filaBanco["Gastado en periodo"].result)
+      },
+      "Horas extra pagadas": horasExtraPagadas,
+      "Deducciones salario": horasSalario,
+      "Deducciones vacaciones": horasVacaciones,
+      "Días gozados": {
+        formula: `'Reporte de Acumulado'!I${filaExcelBanco}`,
+        result: Number(filaBanco["Días gozados en periodo"]) || 0
+      },
+      "Saldo al inicio": {
+        formula: `'Reporte de Acumulado'!D${filaExcelBanco}`,
+        result: filaBanco["Saldo inicial"]
+      },
+      "Saldo al cierre": {
+        formula: `ROUND((K${filaExcelResumen}+F${filaExcelResumen})*24,2)/24`,
+        result: filaBanco["Saldo final"].result
+      },
+      "Avisos y observaciones": avisosPorEmpleado.get(emp.id) || ""
+    };
+  });
+
   const nombreArchivo = `Reporte_Asistencia_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`;
   const textoOriginal = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Generando...";
   try {
     await exportarExcelBonito([
+      {
+        tipo: "resumen-periodo",
+        nombre: "Resumen del periodo",
+        titulo: "RESUMEN GENERAL DEL PERIODO",
+        periodo: `Período: ${desde} al ${hasta}`,
+        filas: filasResumenPeriodo,
+        colorPestana: "FF8F101F"
+      },
       {
         tipo: "asistencia-periodo",
         nombre: "Asistencia por periodo",

@@ -130,9 +130,11 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
   (al terminar). Cada año usa su propio registro, así que el periodo
   siguiente siempre empieza en `Pendiente` para todos sin arrastrar nada.
 - **Exportar a Excel** en cada reporte. El reporte general organiza la
-  asistencia del periodo en una sola planilla, con columnas por fecha,
-  avisos/observaciones por colaborador y hojas separadas para horas
-  acumuladas y deducidas.
+  asistencia del periodo en una planilla compacta, con columnas por fecha y
+  horas acumuladas al banco. El resumen incluye los avisos y observaciones
+  de cada colaborador y hojas separadas para acumulados y deducciones;
+  los totales usan fórmulas para actualizarse al ajustar las horas en Excel.
+  Las horas extra pagadas se muestran por separado de las horas acumuladas.
 - **Roles**: el primer usuario que se registra queda como `admin` (edita
   todo). Los siguientes quedan como `empleado` (solo lectura).
 - **Tiempo real**: todos los usuarios conectados ven los cambios sin recargar
