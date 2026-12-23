@@ -16,6 +16,7 @@ let isAdmin = false;
 let empleados = [];
 let registros = [];
 let feriados = [];
+let temporadas = [];
 let horario = { entrada: "08:00", salida: "17:00", entradaSabado: "08:00", salidaSabado: "12:00" };
 
 const ETIQUETAS_TIPO = {
@@ -92,6 +93,10 @@ function iniciarListeners() {
 
   onSnapshot(query(collection(db, "feriados"), orderBy("fecha", "desc")), (snap) => {
     feriados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  });
+
+  onSnapshot(query(collection(db, "temporadas"), orderBy("fechaInicio", "desc")), (snap) => {
+    temporadas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   });
 
   onSnapshot(doc(db, "config", "horario"), (snap) => {
