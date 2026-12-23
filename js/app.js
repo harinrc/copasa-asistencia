@@ -671,6 +671,36 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     extras: `dia${indice}Extras`
   }));
   const empleadosActivos = empleados.filter(emp => emp.activo !== false);
+  function formulaHorasAcumuladasDia(fecha, reg, indiceEmpleado, indiceFecha, horarioDia) {
+    const filaExcel = indiceEmpleado + 6;
+    const columnaEntrada = `${letraColumnaExcel(5 + indiceFecha * 3)}${filaExcel}`;
+    const columnaSalida = `${letraColumnaExcel(6 + indiceFecha * 3)}${filaExcel}`;
+    const horaExcel = (hora) => {
+      const [horaDia, minuto] = hora.split(":").map(Number);
+      return `TIME(${horaDia},${minuto || 0},0)`;
+    };
+    const componentes = [];
+
+    if (horarioDia) {
+      componentes.push(`MAX(0,${horaExcel(horarioDia.entrada)}-${columnaEntrada})`);
+      const enTemporada = temporadas.some(temporada => (
+        temporada.activa && fecha >= temporada.fechaInicio && fecha <= temporada.fechaFin
+      ));
+      const extraPagada = reg &&
+        (reg.horasExtraPagadas || 0) > 0 &&
+        (reg.horasAcumuladasSalidas || 0) === 0;
+      if (!enTemporada && !extraPagada) {
+        componentes.push(`MAX(0,${columnaSalida}-${horaExcel(horarioDia.salida)})`);
+      }
+    } else if (reg?.tipo === "normal" && reg.modoDiaEspecial === "banco") {
+      componentes.push(`MAX(0,${columnaSalida}-${columnaEntrada})`);
+    } else {
+      return null;
+    }
+
+    const sumaHoras = `(${componentes.join("+")})`;
+    return `IF(COUNT(${columnaEntrada},${columnaSalida})<2,"",IF(${sumaHoras}>0,ROUND(${sumaHoras}*24,2)/24,""))`;
+  }
   const filasAsistencia = empleadosActivos.map((emp, indiceEmpleado) => {
     const fila = {
       "N°": indiceEmpleado + 1,
@@ -687,19 +717,33 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const columnas = columnasPorFecha[indiceFecha];
       const datosDia = hoja.filas[indiceEmpleado];
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === hoja.fecha);
-      if (!reg || !datosDia) return;
+      if (!datosDia) return;
       const fechaAviso = hoja.fecha.split("-").reverse().join("/");
 
       if (datosDia._especial) {
         fila[columnas.entrada] = datosDia._especial.texto;
         fila._especiales[indiceFecha] = datosDia._especial.color;
         avisos.push(`${fechaAviso}: ${datosDia._especial.texto}`);
+      } else if (!reg) {
+        const horarioDia = horarioEsperado(hoja.fecha);
+        const formula = formulaHorasAcumuladasDia(hoja.fecha, null, indiceEmpleado, indiceFecha, horarioDia);
+        if (formula) fila[columnas.extras] = { formula, result: "" };
       } else if (reg.tipo === "normal") {
         fila[columnas.entrada] = datosDia.Entrada;
         fila[columnas.salida] = datosDia.Salida;
+        const horarioDia = horarioEsperado(hoja.fecha);
         const horasAcumuladas = (datosDia["HORAS ACUMULADAS ENTRADA"]?.result || 0)
           + (datosDia["HORAS ACUMULADAS SALIDAS"]?.result || 0);
-        fila[columnas.extras] = horasAcumuladas || "";
+        const formula = formulaHorasAcumuladasDia(
+          hoja.fecha,
+          reg,
+          indiceEmpleado,
+          indiceFecha,
+          horarioDia
+        );
+        fila[columnas.extras] = formula
+          ? { formula, result: horasAcumuladas || "" }
+          : horasAcumuladas || "";
         fila["Total de horas"] += horasAcumuladas;
 
         if ((reg.horasExtraPagadas || 0) > 0) {
@@ -717,7 +761,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         }
       }
 
-      if (reg.observaciones) avisos.push(`${fechaAviso}: ${reg.observaciones}`);
+      if (reg?.observaciones) avisos.push(`${fechaAviso}: ${reg.observaciones}`);
     });
 
     fila["Total de horas"] = round2(fila["Total de horas"]);
@@ -816,7 +860,17 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
         fila[etiqueta] = celdaAcumuladoTexto(reg);
       } else {
-        fila[etiqueta] = gananciaBanco(reg);
+        const indiceAsistencia = empleadosActivos.findIndex(empleado => empleado.id === emp.id);
+        if (indiceAsistencia >= 0) {
+          const filaAsistencia = indiceAsistencia + 6;
+          const columnaAsistencia = letraColumnaExcel(7 + indiceFecha * 3);
+          fila[etiqueta] = {
+            formula: `'Asistencia por periodo'!${columnaAsistencia}${filaAsistencia}`,
+            result: gananciaBanco(reg)
+          };
+        } else {
+          fila[etiqueta] = gananciaBanco(reg);
+        }
       }
     });
     return fila;
@@ -879,7 +933,11 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const columna = primeraColumnaFechaAcumulado + indiceFecha;
       const etiqueta = etiquetasFechasPeriodo[indiceFecha];
       const totalDia = round2(filasBanco.reduce((total, fila) => (
-        total + (typeof fila[etiqueta] === "number" ? fila[etiqueta] : 0)
+        total + (
+          typeof fila[etiqueta] === "number"
+            ? fila[etiqueta]
+            : (fila[etiqueta]?.result || 0)
+        )
       ), 0));
       totalFilaBanco[etiqueta] = {
         formula: formulaSumaDuraciones(`${letraColumnaExcel(columna)}${filaInicialReportes}:${letraColumnaExcel(columna)}${ultimaFilaReportes}`),

@@ -519,6 +519,12 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
 
   const filaInicial = 6;
   const filas = hoja.filas || [];
+  const horasResultado = (valor) => {
+    const resultado = valor && typeof valor === "object" && valor.formula
+      ? valor.result
+      : valor;
+    return typeof resultado === "number" ? resultado : 0;
+  };
   filas.forEach((datos, indiceFila) => {
     const numeroFila = filaInicial + indiceFila;
     const fila = ws.getRow(numeroFila);
@@ -547,7 +553,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
       ws.getColumn(7 + indiceFecha * 3).letter + numeroFila
     ));
     const totalHorasAcumuladas = fechas.reduce((total, fecha) => (
-      total + (typeof datos[fecha.extras] === "number" ? datos[fecha.extras] : 0)
+      total + horasResultado(datos[fecha.extras])
     ), 0);
     const celdaTotalHoras = fila.getCell(4);
     celdaTotalHoras.value = celdasHorasDia.length
@@ -609,7 +615,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
       ? {
           formula: `SUM(${letra}${filaInicial}:${letra}${filaInicial + filas.length - 1})`,
           result: filas.reduce((total, datos) => (
-            total + (typeof datos[fecha.extras] === "number" ? datos[fecha.extras] : 0)
+            total + horasResultado(datos[fecha.extras])
           ), 0) / 24
         }
       : 0;

@@ -133,7 +133,8 @@ Cada sección vive en su propia página (más fácil de usar y más liviano con
   asistencia del periodo en una planilla compacta, con columnas por fecha y
   horas acumuladas. Incluye hojas separadas de horas acumuladas y deducidas,
   más un resumen final con los avisos y observaciones de cada colaborador;
-  los totales usan fórmulas para actualizarse al ajustar las horas en Excel.
+  las horas acumuladas diarias se calculan desde Entrada y Salida; al editarlas
+  en Excel, se actualizan también los totales por colaborador y periodo.
   Las horas extra pagadas se muestran por separado de las horas acumuladas.
 - **Roles**: el primer usuario que se registra queda como `admin` (edita
   todo). Los siguientes quedan como `empleado` (solo lectura).
