@@ -463,7 +463,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   ws.getCell(1, 1).value = hoja.titulo;
   ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: "FFFFFFFF" } };
   ws.getCell(1, 1).alignment = { vertical: "middle", horizontal: "left" };
-  ws.getRow(1).height = 30;
+  ws.getRow(1).height = 25;
   for (let columna = 1; columna <= 4; columna++) {
     ws.getCell(1, columna).fill = rellenoTitulo;
     ws.getCell(1, columna).border = { top: borde, bottom: borde, left: borde, right: borde };
@@ -477,8 +477,8 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   ws.getCell(3, 1).value = "Las horas acumuladas se pueden ajustar manualmente; los totales por colaborador y por día se recalculan con fórmulas.";
   ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: "FF555555" } };
   ws.getCell(3, 1).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-  ws.getRow(2).height = 22;
-  ws.getRow(3).height = 28;
+  ws.getRow(2).height = 20;
+  ws.getRow(3).height = 22;
 
   ws.mergeCells(4, 1, 4, 4);
   const encabezadoDatos = ws.getCell(4, 1);
@@ -522,8 +522,8 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
     });
   });
 
-  ws.getRow(4).height = 28;
-  ws.getRow(5).height = 36;
+  ws.getRow(4).height = 24;
+  ws.getRow(5).height = 30;
 
   const filaInicial = 6;
   const filas = hoja.filas || [];
@@ -539,7 +539,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
     const rellenoFila = indiceFila % 2 === 1
       ? { type: "pattern", pattern: "solid", fgColor: { argb: COLOR_FRANJA } }
       : { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
-    fila.height = 36;
+    fila.height = 27;
 
     const valoresFijos = [
       datos["N°"],
@@ -600,7 +600,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   });
 
   const filaTotal = ws.getRow(filaInicial + filas.length);
-  filaTotal.height = 26;
+  filaTotal.height = 24;
   filaTotal.getCell(2).value = "TOTAL GENERAL";
   filaTotal.getCell(4).value = filas.length
     ? {
@@ -670,7 +670,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   ws.getCell(1, 1).value = hoja.titulo;
   ws.getCell(1, 1).font = { bold: true, size: 16, color: { argb: "FFFFFFFF" } };
   ws.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
-  ws.getRow(1).height = 34;
+  ws.getRow(1).height = 28;
   ws.mergeCells(2, 1, 2, columnas.length);
   ws.getCell(2, 1).value = hoja.periodo || "";
   ws.getCell(2, 1).font = { bold: true, size: 11, color: { argb: "FF7A1722" } };
@@ -679,8 +679,8 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   ws.getCell(3, 1).value = "Los totales se recalculan con fórmulas. Puedes ajustar las horas en las hojas de asistencia y deducciones. Los avisos se conservan completos en cada celda; selecciónala para leer el detalle.";
   ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: "FF555555" } };
   ws.getCell(3, 1).alignment = { horizontal: "left", vertical: "middle", wrapText: true };
-  ws.getRow(2).height = 24;
-  ws.getRow(3).height = 28;
+  ws.getRow(2).height = 20;
+  ws.getRow(3).height = 22;
   for (let columna = 1; columna <= columnas.length; columna++) {
     ws.getCell(1, columna).fill = rellenoTitulo;
     ws.getCell(1, columna).border = { top: borde, bottom: borde, left: borde, right: borde };
@@ -731,8 +731,8 @@ function escribirHojaResumenPeriodo(wb, hoja) {
     celdaValor.numFmt = indicador.formato;
     celdaValor.font = { bold: true, size: 15, color: { argb: "FF7A1722" } };
     celdaValor.alignment = alinearCentro;
-    ws.getRow(filaTitulo).height = 27;
-    ws.getRow(filaValor).height = 34;
+    ws.getRow(filaTitulo).height = 22;
+    ws.getRow(filaValor).height = 27;
   });
 
   columnas.forEach((texto, indice) => {
@@ -743,7 +743,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
     celda.alignment = alinearCentro;
     celda.border = { top: borde, bottom: borde, left: borde, right: borde };
   });
-  ws.getRow(filaEncabezado).height = 42;
+  ws.getRow(filaEncabezado).height = 34;
 
   const formatos = {
     "Horas acumuladas": formatoDuracion,
@@ -765,7 +765,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
       (total, linea) => total + Math.max(1, Math.ceil(linea.length / 62)),
       0
     );
-    fila.height = aviso ? Math.min(78, Math.max(34, lineasAviso * 16)) : 34;
+    fila.height = aviso ? Math.min(78, Math.max(26, lineasAviso * 14)) : 26;
     columnas.forEach((columna, indiceColumna) => {
       const celda = fila.getCell(indiceColumna + 1);
       const valor = datos[columna];
