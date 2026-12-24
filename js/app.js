@@ -357,8 +357,8 @@ function deduccionBanco(r) {
   return 0;
 }
 function deduccionVacaciones(r) {
-  if ((r.horasDeducidasVacaciones || 0) > 0) return round2(r.horasDeducidasVacaciones);
   if (r.tipo === "vacaciones") return 8;
+  if ((r.horasDeducidasVacaciones || 0) > 0) return round2(r.horasDeducidasVacaciones);
   if (r.coberturaTardanza === "vacaciones") {
     return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
   }

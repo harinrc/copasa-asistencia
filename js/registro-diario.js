@@ -626,7 +626,7 @@ function abrirFormRegistro(emp, fecha, reg = null) {
     let horasDeducidasSalario = 0;
     let horasDeducidasVacaciones = 0;
     if (tipo === "vacaciones") {
-      horasDeducidasVacaciones = horasJornadaEsperada(fecha) || 8;
+      horasDeducidasVacaciones = 8;
     }
     if (tipo === "normal" && !esDiaEspecial(fecha) && horasTardanza > 0) {
       if (coberturaTardanza === "vacaciones") horasDeducidasVacaciones = horasTardanza;
