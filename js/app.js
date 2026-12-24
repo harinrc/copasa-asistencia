@@ -707,6 +707,11 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     const filaExcel = indiceEmpleado + 6;
     const columnaEntrada = `${letraColumnaExcel(5 + indiceFecha * 3)}${filaExcel}`;
     const columnaSalida = `${letraColumnaExcel(6 + indiceFecha * 3)}${filaExcel}`;
+    const enTemporada = temporadas.some(temporada => (
+      temporada.activa && fecha >= temporada.fechaInicio && fecha <= temporada.fechaFin
+    ));
+    if (enTemporada) return null;
+
     const horaExcel = (hora) => {
       const [horaDia, minuto] = hora.split(":").map(Number);
       return `TIME(${horaDia},${minuto || 0},0)`;
@@ -714,12 +719,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     const componentes = [];
 
     if (horarioDia) {
-      const enTemporada = temporadas.some(temporada => (
-        temporada.activa && fecha >= temporada.fechaInicio && fecha <= temporada.fechaFin
-      ));
-      if (!enTemporada) {
-        componentes.push(`MAX(0,${horaExcel(horarioDia.entrada)}-${columnaEntrada})`);
-      }
+      componentes.push(`MAX(0,${horaExcel(horarioDia.entrada)}-${columnaEntrada})`);
       const extraPagada = reg &&
         (reg.horasExtraPagadas || 0) > 0 &&
         (reg.horasAcumuladasSalidas || 0) === 0;
