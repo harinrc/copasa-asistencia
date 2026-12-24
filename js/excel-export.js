@@ -11,7 +11,7 @@ const COLOR_BORDE = "FFDDDDDD";
 const COLOR_TITULO = "FF8F101F";
 const NOMBRE_PLANTILLA = "REPORTE DE ASISTENCIA DEL 27 DE AGOSTO AL 08 DE SEPTIEMBRE 2026.xlsx";
 export const FORMATO_DURACION_EXCEL = "[hh]:mm;-[hh]:mm";
-const ZOOM_ESCALA_EXCEL = 80;
+const ZOOM_ESCALA_EXCEL = 100;
 const FORMATO_HORAS_EXCEL = FORMATO_DURACION_EXCEL;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS_SEMANA = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
@@ -449,14 +449,14 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   const alinearCentro = { horizontal: "center", vertical: "middle", wrapText: true };
 
   ws.getColumn(1).width = 7;
-  ws.getColumn(2).width = 27;
-  ws.getColumn(3).width = 18;
-  ws.getColumn(4).width = 15;
+  ws.getColumn(2).width = 34;
+  ws.getColumn(3).width = 22;
+  ws.getColumn(4).width = 16;
   fechas.forEach((fecha, indice) => {
     const primeraColumna = 5 + indice * 3;
-    ws.getColumn(primeraColumna).width = 12;
-    ws.getColumn(primeraColumna + 1).width = 12;
-    ws.getColumn(primeraColumna + 2).width = 13;
+    ws.getColumn(primeraColumna).width = 14;
+    ws.getColumn(primeraColumna + 1).width = 14;
+    ws.getColumn(primeraColumna + 2).width = 15;
   });
 
   ws.mergeCells(1, 1, 1, 4);
@@ -507,7 +507,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
     const tituloFecha = `${DIAS_SEMANA[fechaActual.getDay()]} - ${String(fechaActual.getDate()).padStart(2, "0")}/${String(fechaActual.getMonth() + 1).padStart(2, "0")}/${fechaActual.getFullYear()}`;
     const celdaGrupo = filaGrupo.getCell(primeraColumna);
     celdaGrupo.value = tituloFecha;
-    celdaGrupo.font = { bold: true, size: 9, color: { argb: "FF3F1D22" } };
+    celdaGrupo.font = { bold: true, size: 10, color: { argb: "FF3F1D22" } };
     celdaGrupo.fill = rellenoEncabezado;
     celdaGrupo.alignment = alinearCentro;
     celdaGrupo.border = { top: borde, bottom: borde, left: borde, right: borde };
@@ -515,7 +515,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
     ["ENTRADA", "SALIDA", "HORAS ACUMULADAS"].forEach((texto, subindice) => {
       const celda = ws.getCell(5, primeraColumna + subindice);
       celda.value = texto;
-      celda.font = { bold: true, size: 9, color: { argb: "FF3F1D22" } };
+      celda.font = { bold: true, size: 10, color: { argb: "FF3F1D22" } };
       celda.fill = subindice === 2 ? rellenoHoras : rellenoEncabezado;
       celda.alignment = alinearCentro;
       celda.border = { top: borde, bottom: borde, left: borde, right: borde };
@@ -578,7 +578,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
           datos[clave],
           indiceSubcolumna === 2 ? FORMATO_DURACION_EXCEL : "hh:mm AM/PM"
         );
-        celda.font = { size: 9, color: { argb: "FF000000" } };
+        celda.font = { size: 10, color: { argb: "FF000000" } };
         celda.fill = indiceSubcolumna === 2 ? rellenoHoras : rellenoFila;
         celda.alignment = alinearCentro;
         celda.border = { top: borde, bottom: borde, left: borde, right: borde };
@@ -663,7 +663,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   const formatoDuracion = FORMATO_DURACION_EXCEL;
   const alinearCentro = { horizontal: "center", vertical: "middle", wrapText: true };
 
-  [5, 24, 15, 13, 13, 12, 15, 14, 15, 10, 14, 14, 38]
+  [6, 30, 18, 16, 16, 14, 18, 17, 18, 12, 16, 16, 62]
     .forEach((ancho, indice) => { ws.getColumn(indice + 1).width = ancho; });
 
   ws.mergeCells(1, 1, 1, columnas.length);
@@ -731,19 +731,19 @@ function escribirHojaResumenPeriodo(wb, hoja) {
     celdaValor.numFmt = indicador.formato;
     celdaValor.font = { bold: true, size: 15, color: { argb: "FF7A1722" } };
     celdaValor.alignment = alinearCentro;
-    ws.getRow(filaTitulo).height = 24;
-    ws.getRow(filaValor).height = 30;
+    ws.getRow(filaTitulo).height = 27;
+    ws.getRow(filaValor).height = 34;
   });
 
   columnas.forEach((texto, indice) => {
     const celda = ws.getCell(filaEncabezado, indice + 1);
     celda.value = texto;
-    celda.font = { bold: true, size: 9, color: { argb: "FFFFFFFF" } };
+    celda.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
     celda.fill = rellenoEncabezado;
     celda.alignment = alinearCentro;
     celda.border = { top: borde, bottom: borde, left: borde, right: borde };
   });
-  ws.getRow(filaEncabezado).height = 38;
+  ws.getRow(filaEncabezado).height = 42;
 
   const formatos = {
     "Horas acumuladas": formatoDuracion,
@@ -762,10 +762,10 @@ function escribirHojaResumenPeriodo(wb, hoja) {
     const aviso = datos["Avisos y observaciones"] || "";
     const avisoEnLineas = String(aviso).split(/\s*\|\s*/).join("\n");
     const lineasAviso = avisoEnLineas.split("\n").reduce(
-      (total, linea) => total + Math.max(1, Math.ceil(linea.length / 38)),
+      (total, linea) => total + Math.max(1, Math.ceil(linea.length / 62)),
       0
     );
-    fila.height = aviso ? Math.min(78, Math.max(30, lineasAviso * 16)) : 30;
+    fila.height = aviso ? Math.min(78, Math.max(34, lineasAviso * 16)) : 34;
     columnas.forEach((columna, indiceColumna) => {
       const celda = fila.getCell(indiceColumna + 1);
       const valor = datos[columna];
@@ -774,7 +774,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
         ? avisoEnLineas
         : normalizarValorExcel(valor, formato);
       if (formato) celda.numFmt = formato;
-      celda.font = { size: 9, color: { argb: "FF202124" } };
+      celda.font = { size: 10, color: { argb: "FF202124" } };
       celda.fill = indiceFila % 2 ? rellenoFila : { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
       celda.alignment = {
         horizontal: columna === "Colaborador" || columna === "Cargo" || columna === "Avisos y observaciones" ? "left" : "center",
@@ -927,7 +927,7 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
 
     filas.forEach((fila, indiceDatos) => {
       const filaExcel = ws.getRow(filaActual);
-      filaExcel.height = 22;
+      filaExcel.height = 26;
       const esUltimaFila = indiceDatos === filas.length - 1;
 
       if (fila._especial) {
@@ -1019,7 +1019,7 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
 
     if (hoja.totalFila) {
       const filaTotal = ws.getRow(filaActual);
-      filaTotal.height = 24;
+      filaTotal.height = 28;
       columnas.forEach((c, i) => {
         const cell = filaTotal.getCell(i + 1);
         if (i === 0) {
