@@ -103,7 +103,10 @@ function horasJornadaEsperada(fecha) {
 }
 
 // ---------------- Saldo del banco de horas (para avisar deudas) ----------------
-function gananciaBanco(r) { return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0); }
+function gananciaBanco(r) {
+  if (esTemporada(r.fecha)) return 0;
+  return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
+}
 function deduccionBanco(r) {
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;
@@ -365,8 +368,8 @@ function renderRegistroDiario() {
         <td>${reg.horaSalida || (esNormal ? "—" : "—")}</td>
         <td>${esNormal ? formatoHHMM(reg.llegadaTardeHoras || 0) : "—"}</td>
         <td>${esNormal ? formatoHHMM(reg.salidaTempranoHoras || 0) : "—"}</td>
-        <td>${esNormal ? formatoHHMM(reg.horasAcumuladasEntrada || 0) : "—"}</td>
-        <td>${esNormal ? formatoHHMM(reg.horasAcumuladasSalidas || 0) : "—"}</td>
+        <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasEntrada || 0)) : "—"}</td>
+        <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasSalidas || 0)) : "—"}</td>
         <td>${formatoHHMM(totalDia)}</td>
         <td>${formatoHHMM(acumuladoHastaFecha)}</td>
         <td>${escapeHtml(reg.observaciones || "")}</td>
@@ -441,13 +444,14 @@ function calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial }) {
   const salidaTempranoHoras = round2(Math.max(0, salidaEst - salida) / 60);
   const horasAcumuladasEntrada = round2(Math.max(0, entradaEst - entrada) / 60);
   const extraSalida = round2(Math.max(0, salida - salidaEst) / 60);
+  const extraEntrada = round2(Math.max(0, entradaEst - entrada) / 60);
   const enTemporada = esTemporada(fecha);
   return {
     llegadaTardeHoras,
     salidaTempranoHoras,
-    horasAcumuladasEntrada,
+    horasAcumuladasEntrada: enTemporada ? 0 : horasAcumuladasEntrada,
     horasAcumuladasSalidas: enTemporada ? 0 : extraSalida,
-    horasExtraPagadas: enTemporada ? extraSalida : 0
+    horasExtraPagadas: enTemporada ? round2(extraEntrada + extraSalida) : 0
   };
 }
 

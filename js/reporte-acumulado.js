@@ -11,6 +11,7 @@ import {
 
 let empleados = [];
 let registros = [];
+let temporadas = [];
 
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -32,6 +33,10 @@ function iniciarListeners() {
   });
   onSnapshot(query(collection(db, "registros"), orderBy("fecha", "desc")), (snap) => {
     registros = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGrid();
+  });
+  onSnapshot(query(collection(db, "temporadas"), orderBy("fechaInicio", "desc")), (snap) => {
+    temporadas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderGrid();
   });
 }
@@ -63,7 +68,13 @@ function etiquetaFecha(fechaStr) {
 }
 
 function round2(n) { return Math.round(n * 100) / 100; }
-function gananciaBanco(r) { return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0); }
+function esTemporada(fecha) {
+  return temporadas.some(t => t.activa && fecha >= t.fechaInicio && fecha <= t.fechaFin);
+}
+function gananciaBanco(r) {
+  if (esTemporada(r.fecha)) return 0;
+  return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
+}
 function deduccionBanco(r) {
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;
