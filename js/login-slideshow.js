@@ -3,7 +3,8 @@
 // este arreglo — no hace falta tocar el HTML ni el CSS.
 const IMAGENES = [
   "img/banner-1.jpg",
-  "img/banner-2.webp"
+  "img/banner-2.webp",
+  "img/banner-3.jpg"
   // Agrega más fotos aquí cuando quieras (jpg, png o webp funcionan igual)
 ];
 
