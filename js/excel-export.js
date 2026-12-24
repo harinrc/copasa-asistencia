@@ -11,6 +11,7 @@ const COLOR_BORDE = "FFDDDDDD";
 const COLOR_TITULO = "FF8F101F";
 const NOMBRE_PLANTILLA = "REPORTE DE ASISTENCIA DEL 27 DE AGOSTO AL 08 DE SEPTIEMBRE 2026.xlsx";
 export const FORMATO_DURACION_EXCEL = "[hh]:mm;-[hh]:mm";
+const ZOOM_ESCALA_EXCEL = 80;
 const FORMATO_HORAS_EXCEL = FORMATO_DURACION_EXCEL;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS_SEMANA = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
@@ -61,6 +62,12 @@ function adaptarFormulaPlantilla(formula) {
 
 function numeroColumna(letras) {
   return letras.split("").reduce((total, letra) => total * 26 + letra.charCodeAt(0) - 64, 0);
+}
+
+function configurarZoomExcel(wb) {
+  wb.worksheets.forEach((ws) => {
+    ws.views = ws.views.map((vista) => ({ ...vista, zoomScale: ZOOM_ESCALA_EXCEL }));
+  });
 }
 
 // Borde para una celda según su posición dentro de la tabla: lados que tocan
@@ -330,6 +337,7 @@ async function exportarConPlantilla(hojas, nombreArchivo) {
   quitarColoresDelCuerpo(wb.getWorksheet("Reporte de Acumulado"), 15, 388);
   quitarColoresDelCuerpo(wb.getWorksheet("Reporte de horas deducidos"), 5, 218);
 
+  configurarZoomExcel(wb);
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
@@ -441,14 +449,14 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   const alinearCentro = { horizontal: "center", vertical: "middle", wrapText: true };
 
   ws.getColumn(1).width = 7;
-  ws.getColumn(2).width = 34;
-  ws.getColumn(3).width = 22;
-  ws.getColumn(4).width = 16;
+  ws.getColumn(2).width = 27;
+  ws.getColumn(3).width = 18;
+  ws.getColumn(4).width = 15;
   fechas.forEach((fecha, indice) => {
     const primeraColumna = 5 + indice * 3;
-    ws.getColumn(primeraColumna).width = 14;
-    ws.getColumn(primeraColumna + 1).width = 14;
-    ws.getColumn(primeraColumna + 2).width = 15;
+    ws.getColumn(primeraColumna).width = 12;
+    ws.getColumn(primeraColumna + 1).width = 12;
+    ws.getColumn(primeraColumna + 2).width = 13;
   });
 
   ws.mergeCells(1, 1, 1, 4);
@@ -655,7 +663,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   const formatoDuracion = FORMATO_DURACION_EXCEL;
   const alinearCentro = { horizontal: "center", vertical: "middle", wrapText: true };
 
-  [6, 30, 18, 16, 16, 14, 18, 17, 18, 12, 16, 16, 62]
+  [5, 24, 15, 13, 13, 12, 15, 14, 15, 10, 14, 14, 38]
     .forEach((ancho, indice) => { ws.getColumn(indice + 1).width = ancho; });
 
   ws.mergeCells(1, 1, 1, columnas.length);
@@ -754,7 +762,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
     const aviso = datos["Avisos y observaciones"] || "";
     const avisoEnLineas = String(aviso).split(/\s*\|\s*/).join("\n");
     const lineasAviso = avisoEnLineas.split("\n").reduce(
-      (total, linea) => total + Math.max(1, Math.ceil(linea.length / 62)),
+      (total, linea) => total + Math.max(1, Math.ceil(linea.length / 38)),
       0
     );
     fila.height = aviso ? Math.min(78, Math.max(30, lineasAviso * 16)) : 30;
@@ -1054,6 +1062,7 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
     }
   });
 
+  configurarZoomExcel(wb);
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
