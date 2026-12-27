@@ -364,8 +364,8 @@ function renderRegistroDiario() {
         <td>${escapeHtml(emp.cargo || "")}</td>
         <td>${escapeHtml(emp.nombre)}</td>
         <td>${ETIQUETAS_TIPO[reg.tipo] || "—"}${reg.modoDiaEspecial ? ` <span class="badge" style="background:${reg.modoDiaEspecial === "banco" ? "#0ea5e9" : "#f59e0b"};color:#fff;">${reg.modoDiaEspecial === "banco" ? "control" : "salario"}</span>` : ""}${reg.coberturaTardanza === "vacaciones" ? ` <span class="badge" style="background:#a855f7;color:#fff;">a cta. vacaciones</span>` : ""}${reg.coberturaTardanza === "acumulado" ? ` <span class="badge" style="background:#0ea5e9;color:#fff;">a cta. acumulado</span>` : ""}${reg.constanciaMedica ? ` <span class="badge" style="background:var(--primary-dark);color:#fff;">constancia médica</span>` : ""}</td>
-        <td>${reg.horaEntrada || (esNormal ? "—" : "—")}</td>
-        <td>${reg.horaSalida || (esNormal ? "—" : "—")}</td>
+        <td class="${reg.llegadaTardeHoras > 0 ? "celda-incidencia" : ""}">${reg.horaEntrada || (esNormal ? "—" : "—")}</td>
+        <td class="${reg.salidaTempranoHoras > 0 ? "celda-incidencia" : ""}">${reg.horaSalida || (esNormal ? "—" : "—")}</td>
         <td>${esNormal ? formatoHHMM(reg.llegadaTardeHoras || 0) : "—"}</td>
         <td>${esNormal ? formatoHHMM(reg.salidaTempranoHoras || 0) : "—"}</td>
         <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasEntrada || 0)) : "—"}</td>

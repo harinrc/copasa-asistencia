@@ -743,7 +743,9 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "Total de horas": 0,
       "Avisos y observaciones": "",
       _employeeId: emp.id,
-      _especiales: {}
+      _especiales: {},
+      _llegadaTardePorFecha: {},
+      _salidaTempranoPorFecha: {}
     };
     const avisos = [];
 
@@ -765,6 +767,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       } else if (reg.tipo === "normal") {
         fila[columnas.entrada] = datosDia.Entrada;
         fila[columnas.salida] = datosDia.Salida;
+        fila._llegadaTardePorFecha[indiceFecha] = (reg.llegadaTardeHoras || 0) > 0;
+        fila._salidaTempranoPorFecha[indiceFecha] = (reg.salidaTempranoHoras || 0) > 0;
         const horarioDia = horarioEsperado(hoja.fecha);
         const horasAcumuladas = (datosDia["HORAS ACUMULADAS ENTRADA"]?.result || 0)
           + (datosDia["HORAS ACUMULADAS SALIDAS"]?.result || 0);
@@ -803,6 +807,49 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     fila["Avisos y observaciones"] = avisos.join(" | ");
     return fila;
   });
+
+  // Hoja separada de horas extra pagadas. Solo contiene entrada, salida y
+  // horas extra por día; no mezcla avisos, deducciones ni acumulados.
+  const filasHorasExtras = empleadosActivos.map((emp, indiceEmpleado) => {
+    const fila = {
+      "N°": indiceEmpleado + 1,
+      "Nombres y apellidos": emp.nombre,
+      "Cargo": emp.cargo || "",
+      "Total horas extra": 0,
+      _employeeId: emp.id
+    };
+    let totalHorasExtra = 0;
+
+    fechasPeriodo.forEach((fecha, indiceFecha) => {
+      const columnas = columnasPorFecha[indiceFecha];
+      const reg = registros.find(r => r.employeeId === emp.id && r.fecha === fecha);
+      const enTemporada = esTemporada(fecha);
+      if (!reg || reg.tipo !== "normal") {
+        fila[columnas.entrada] = "";
+        fila[columnas.salida] = "";
+        fila[columnas.extras] = "";
+        return;
+      }
+
+      const horaExcel = (hhmm) => {
+        if (!hhmm) return "";
+        const [hora, minuto] = hhmm.split(":").map(Number);
+        return ((hora || 0) * 60 + (minuto || 0)) / 1440;
+      };
+      fila[columnas.entrada] = horaExcel(reg.horaEntrada);
+      fila[columnas.salida] = horaExcel(reg.horaSalida);
+
+      const horasExtra = enTemporada ? horasExtraPagadasReal(reg) : 0;
+      fila[columnas.extras] = horasExtra > 0 ? horasExtra : "";
+      fila[`_${columnas.entrada}LlegadaTarde`] = (reg.llegadaTardeHoras || 0) > 0;
+      fila[`_${columnas.salida}SalidaTemprano`] = (reg.salidaTempranoHoras || 0) > 0;
+      totalHorasExtra = round2(totalHorasExtra + horasExtra);
+    });
+
+    fila["Total horas extra"] = totalHorasExtra;
+    return fila;
+  });
+  const hayTemporadaEnPeriodo = fechasPeriodo.some(fecha => esTemporada(fecha));
 
   // Igual que las páginas "Acumuladas"/"Deducidas": una fila por colaborador
   // y una columna por cada día del periodo, mostrando cuánto se ganó o
@@ -1067,7 +1114,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Generando...";
   try {
-    await exportarExcelBonito([
+    const hojasExportadas = [
       {
         tipo: "asistencia-periodo",
         nombre: "Asistencia por periodo",
@@ -1076,7 +1123,20 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         fechas: columnasPorFecha,
         filas: filasAsistencia,
         colorPestana: "FF8F101F"
-      },
+      }
+    ];
+    if (hayTemporadaEnPeriodo) {
+      hojasExportadas.push({
+        tipo: "horas-extras-periodo",
+        nombre: "Reporte de horas extras",
+        titulo: `REPORTE DE HORAS EXTRAS DEL ${desde} AL ${hasta}.`,
+        periodo: `Período: ${desde} al ${hasta}`,
+        fechas: columnasPorFecha,
+        filas: filasHorasExtras,
+        colorPestana: "FFD62839"
+      });
+    }
+    hojasExportadas.push(
       {
         nombre: "Reporte de horas acumuladas",
         titulo: `REPORTE DE HORAS ACUMULADAS DEL ${desde} AL ${hasta}.`,
@@ -1120,7 +1180,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         filas: filasResumenPeriodo,
         colorPestana: "FF8F101F"
       }
-    ], nombreArchivo);
+    );
+    await exportarExcelBonito(hojasExportadas, nombreArchivo);
   } finally {
     btn.disabled = false;
     btn.textContent = textoOriginal;

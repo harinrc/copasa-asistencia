@@ -382,6 +382,11 @@ body > #btn-instalar-app {
 }
 .data-table tbody tr { transition: background 0.12s ease, transform 0.12s ease; }
 .data-table tbody tr:hover { background: #fff8f8; }
+.data-table td.celda-incidencia {
+  background: #fee2e2;
+  color: #b71c1c;
+  font-weight: 700;
+}
 
 /* Contenedor que permite deslizar solo la tabla, dejando fijo el resto de la tarjeta */
 .table-scroll {
