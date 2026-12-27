@@ -100,9 +100,11 @@ function calculoJornadaReal(r) {
 
   const entrada = toMinutos(r.horaEntrada);
   const salida = toMinutos(r.horaSalida);
+  const diasDespuesSalida = Number(r.diasDespuesSalida) || 0;
+  const salidaAjustada = salidaConCruce(r.horaEntrada, r.horaSalida, diasDespuesSalida);
   const horarioDia = horarioEsperado(r.fecha);
   if (!horarioDia) {
-    const trabajadas = round2(Math.max(0, salida - entrada) / 60);
+    const trabajadas = round2(duracionJornadaMinutosConDias(r.horaEntrada, r.horaSalida, diasDespuesSalida) / 60);
     if (r.modoDiaEspecial === "banco") {
       return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: trabajadas, horasExtraPagadas: 0 };
     }
@@ -112,7 +114,7 @@ function calculoJornadaReal(r) {
   const entradaEsperada = toMinutos(horarioDia.entrada);
   const salidaEsperada = toMinutos(horarioDia.salida);
   const antes = round2(Math.max(0, entradaEsperada - entrada) / 60);
-  const despues = round2(Math.max(0, salida - salidaEsperada) / 60);
+  const despues = round2(Math.max(0, salidaAjustada - salidaEsperada) / 60);
   if (esTemporada(r.fecha)) {
     return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues) };
   }
@@ -404,10 +406,10 @@ function renderRegistroDiario() {
         <td>${escapeHtml(emp.cargo || "")}</td>
         <td>${escapeHtml(emp.nombre)}</td>
         <td>${ETIQUETAS_TIPO[reg.tipo] || "—"}${reg.modoDiaEspecial ? ` <span class="badge" style="background:${reg.modoDiaEspecial === "banco" ? "#0ea5e9" : "#f59e0b"};color:#fff;">${reg.modoDiaEspecial === "banco" ? "control" : "salario"}</span>` : ""}${reg.coberturaTardanza === "vacaciones" ? ` <span class="badge" style="background:#a855f7;color:#fff;">a cta. vacaciones</span>` : ""}${reg.coberturaTardanza === "acumulado" ? ` <span class="badge" style="background:#0ea5e9;color:#fff;">a cta. acumulado</span>` : ""}${reg.constanciaMedica ? ` <span class="badge" style="background:var(--primary-dark);color:#fff;">constancia médica</span>` : ""}</td>
-        <td class="${reg.llegadaTardeHoras > 0 ? "celda-incidencia" : ""}">${reg.horaEntrada || (esNormal ? "—" : "—")}</td>
-        <td class="${reg.salidaTempranoHoras > 0 ? "celda-incidencia" : ""}">${reg.horaSalida || (esNormal ? "—" : "—")}</td>
-        <td>${esNormal ? formatoHHMM(reg.llegadaTardeHoras || 0) : "—"}</td>
-        <td>${esNormal ? formatoHHMM(reg.salidaTempranoHoras || 0) : "—"}</td>
+        <td class="${calculoReal.llegadaTardeHoras > 0 ? "celda-incidencia" : ""}">${reg.horaEntrada || (esNormal ? "—" : "—")}</td>
+        <td class="${calculoReal.salidaTempranoHoras > 0 ? "celda-incidencia" : ""}">${reg.horaSalida || (esNormal ? "—" : "—")}</td>
+        <td>${esNormal ? formatoHHMM(calculoReal.llegadaTardeHoras) : "—"}</td>
+        <td>${esNormal ? formatoHHMM(calculoReal.salidaTempranoHoras) : "—"}</td>
         <td>${esNormal ? formatoHHMM(calculoReal.horasExtraPagadas) : "—"}</td>
         <td>${esNormal ? formatoHHMM(calculoReal.horasAcumuladasEntrada) : "—"}</td>
         <td>${esNormal ? formatoHHMM(calculoReal.horasAcumuladasSalidas) : "—"}</td>
@@ -429,8 +431,8 @@ function renderRegistroDiario() {
     const reg = registros.find(r => r.employeeId === emp.id && r.fecha === fecha);
     if (!reg) return total;
     const calculoReal = calculoJornadaReal(reg);
-    total.llegadaTarde += reg.llegadaTardeHoras || 0;
-    total.salidaTemprano += reg.salidaTempranoHoras || 0;
+    total.llegadaTarde += calculoReal.llegadaTardeHoras;
+    total.salidaTemprano += calculoReal.salidaTempranoHoras;
     total.extrasPagadas += calculoReal.horasExtraPagadas;
     total.entrada += calculoReal.horasAcumuladasEntrada;
     total.salida += calculoReal.horasAcumuladasSalidas;
@@ -461,7 +463,29 @@ function toMinutos(hhmm) {
   return h * 60 + m;
 }
 
-function calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial }) {
+function duracionJornadaMinutos(horaEntrada, horaSalida) {
+  return duracionJornadaMinutosConDias(horaEntrada, horaSalida, 0);
+}
+
+function duracionJornadaMinutosConDias(horaEntrada, horaSalida, diasDespuesSalida = 0) {
+  const entrada = toMinutos(horaEntrada);
+  let salida = toMinutos(horaSalida);
+  if (entrada == null || salida == null) return 0;
+  salida += Math.max(0, diasDespuesSalida) * 24 * 60;
+  if (diasDespuesSalida === 0 && salida < entrada) salida += 24 * 60;
+  return Math.max(0, salida - entrada);
+}
+
+function salidaConCruce(horaEntrada, horaSalida, diasDespuesSalida = 0) {
+  const entrada = toMinutos(horaEntrada);
+  let salida = toMinutos(horaSalida);
+  if (entrada == null || salida == null) return salida;
+  salida += Math.max(0, diasDespuesSalida) * 24 * 60;
+  if (diasDespuesSalida === 0 && salida < entrada) salida += 24 * 60;
+  return salida;
+}
+
+function calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial, diasDespuesSalida = 0 }) {
   const entrada = toMinutos(horaEntrada);
   const salida = toMinutos(horaSalida);
   if (entrada == null || salida == null) {
@@ -473,7 +497,7 @@ function calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial }) {
   // Feriado o domingo trabajado: no hay horario "estándar" ese día. Administración
   // decide si esas horas se pagan como salario (por defecto) o se acumulan al banco.
   if (esFeriado(fecha) || esDomingo) {
-    const horasTrabajadas = round2(Math.max(0, salida - entrada) / 60);
+    const horasTrabajadas = round2(duracionJornadaMinutosConDias(horaEntrada, horaSalida, diasDespuesSalida) / 60);
     if (modoDiaEspecial === "banco") {
       return { llegadaTardeHoras: 0, salidaTempranoHoras: 0, horasAcumuladasEntrada: 0, horasAcumuladasSalidas: horasTrabajadas, horasExtraPagadas: 0 };
     }
@@ -484,10 +508,11 @@ function calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial }) {
   const entradaEst = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
   const salidaEst = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
 
+  const salidaAjustada = salidaConCruce(horaEntrada, horaSalida, diasDespuesSalida);
   const llegadaTardeHoras = round2(Math.max(0, entrada - entradaEst) / 60);
-  const salidaTempranoHoras = round2(Math.max(0, salidaEst - salida) / 60);
+  const salidaTempranoHoras = round2(Math.max(0, salidaEst - salidaAjustada) / 60);
   const horasAcumuladasEntrada = round2(Math.max(0, entradaEst - entrada) / 60);
-  const extraSalida = round2(Math.max(0, salida - salidaEst) / 60);
+  const extraSalida = round2(Math.max(0, salidaAjustada - salidaEst) / 60);
   const extraEntrada = round2(Math.max(0, entradaEst - entrada) / 60);
   const enTemporada = esTemporada(fecha);
   return {
@@ -600,6 +625,7 @@ function abrirFormRegistro(emp, fecha, reg = null) {
   const horarioHoy = horarioEsperado(fecha);
   const entradaPrellenada = reg?.horaEntrada || (!reg && tipoActual === "normal" ? horarioHoy?.entrada || "" : "");
   const salidaPrellenada = reg?.horaSalida || (!reg && tipoActual === "normal" ? horarioHoy?.salida || "" : "");
+  const diasSalidaPrellenado = Number(reg?.diasDespuesSalida) || (entradaPrellenada && salidaPrellenada && toMinutos(salidaPrellenada) < toMinutos(entradaPrellenada) ? 1 : 0);
   const html = `
     <p class="auth-hint" style="text-align:left;margin:0 0 0.5rem;"><strong>${escapeHtml(emp.nombre)}</strong> · ${fecha}</p>
     <div class="modal-body-field">
@@ -616,6 +642,20 @@ function abrirFormRegistro(emp, fecha, reg = null) {
     <div id="campos-normal" ${(tipoActual !== "normal" && tipoActual !== "subsidio") ? "hidden" : ""}>
       ${campo("f-entrada", "Hora de entrada" , "time", entradaPrellenada)}
       ${campo("f-salida", "Hora de salida (informativo si es subsidio)", "time", salidaPrellenada)}
+      <div class="modal-body-field">
+        <label for="f-dias-salida">¿En qué día ocurre la salida?</label>
+        <select id="f-dias-salida">
+          <option value="0" ${diasSalidaPrellenado === 0 ? "selected" : ""}>Mismo día</option>
+          <option value="1" ${diasSalidaPrellenado === 1 ? "selected" : ""}>1 día después (24 horas máximo al mismo horario)</option>
+          <option value="2" ${diasSalidaPrellenado === 2 ? "selected" : ""}>2 días después</option>
+          <option value="3" ${diasSalidaPrellenado === 3 ? "selected" : ""}>3 días después</option>
+          <option value="4" ${diasSalidaPrellenado === 4 ? "selected" : ""}>4 días después</option>
+          <option value="5" ${diasSalidaPrellenado === 5 ? "selected" : ""}>5 días después</option>
+          <option value="6" ${diasSalidaPrellenado === 6 ? "selected" : ""}>6 días después</option>
+          <option value="7" ${diasSalidaPrellenado === 7 ? "selected" : ""}>7 días después</option>
+        </select>
+        <p class="auth-hint" style="text-align:left;margin:0.35rem 0 0;">Selecciona la diferencia real entre el día de entrada y el día de salida. Esto permite turnos de más de 24 horas sin asumirlos automáticamente.</p>
+      </div>
       ${esDiaEspecial(fecha) ? `
       <div class="modal-body-field">
         <label for="f-modo-especial">Este día es domingo/feriado. ¿Cómo se paga lo trabajado?</label>
@@ -652,6 +692,8 @@ function abrirFormRegistro(emp, fecha, reg = null) {
     const tipo = document.getElementById("f-tipo").value;
     const horaEntrada = document.getElementById("f-entrada")?.value || "";
     const horaSalida = document.getElementById("f-salida")?.value || "";
+    const diasDespuesSalida = Number(document.getElementById("f-dias-salida")?.value || 0);
+    let diasDespuesConfirmados = diasDespuesSalida;
     let horasDeducidasBanco = tipo === "a_cuenta_acumulado"
       ? parseHHMM(document.getElementById("f-horas-deducidas").value)
       : 0;
@@ -661,7 +703,14 @@ function abrirFormRegistro(emp, fecha, reg = null) {
     const modoDiaEspecial = document.getElementById("f-modo-especial")?.value || "pago";
     if (tipo === "normal") {
       if (!horaEntrada || !horaSalida) return alert("Debes indicar hora de entrada y salida.");
-      calculo = calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial });
+      if (horaEntrada === horaSalida && diasDespuesSalida === 0) {
+        const duro24Horas = confirm("La entrada y salida tienen la misma hora. ¿Confirmas que la salida fue al día siguiente y el turno duró 24 horas?");
+        if (duro24Horas) diasDespuesConfirmados = 1;
+      } else if (horaEntrada === horaSalida && diasDespuesSalida >= 1) {
+        const confirmado = confirm(`La entrada y salida son iguales. ¿Confirmas que la salida ocurre ${diasDespuesSalida} día(s) después y que el turno durará ${diasDespuesSalida * 24} horas?`);
+        if (!confirmado) return;
+      }
+      calculo = calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial, diasDespuesSalida: diasDespuesConfirmados });
     }
 
     // La llegada tarde/salida temprano se cubre según lo seleccionado:
@@ -690,6 +739,7 @@ function abrirFormRegistro(emp, fecha, reg = null) {
       tipo,
       horaEntrada: seGuardaHorario ? horaEntrada : "",
       horaSalida: seGuardaHorario ? horaSalida : "",
+      diasDespuesSalida: seGuardaHorario ? diasDespuesConfirmados : 0,
       modoDiaEspecial: tipo === "normal" && esDiaEspecial(fecha) ? modoDiaEspecial : "",
       coberturaTardanza: tipo === "normal" && !esDiaEspecial(fecha) ? coberturaTardanza : "",
       constanciaMedica: tipo === "normal" && coberturaTardanza === "constancia",

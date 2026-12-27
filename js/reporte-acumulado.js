@@ -104,12 +104,20 @@ function gananciaBanco(r) {
     if (entrada == null || salida == null) return 0;
     const especial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
     if (especial) {
-      if (r.modoDiaEspecial === "banco") return round2(Math.max(0, salida - entrada) / 60);
+      if (r.modoDiaEspecial === "banco") {
+        const dias = Number(r.diasDespuesSalida) || 0;
+        salida += dias * 24 * 60;
+        if (dias === 0 && salida < entrada) salida += 24 * 60;
+        return round2(Math.max(0, salida - entrada) / 60);
+      }
       return 0;
     }
     const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
     const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
     const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
+    const dias = Number(r.diasDespuesSalida) || 0;
+    salida += dias * 24 * 60;
+    if (dias === 0 && salida < entrada) salida += 24 * 60;
     if (esTemporada(r.fecha)) return 0;
     return round2((Math.max(0, entradaEsperada - entrada) + Math.max(0, salida - salidaEsperada)) / 60);
   }

@@ -325,6 +325,27 @@ document.getElementById("fecha-inicio").addEventListener("change", () => { rende
 document.getElementById("fecha-fin").addEventListener("change", () => { renderBanco(); renderDeducidas(); });
 
 function round2(n) { return Math.round(n * 100) / 100; }
+function minutosHora(hhmm) {
+  if (!hhmm) return null;
+  const [hora, minuto] = hhmm.split(":").map(Number);
+  return (hora || 0) * 60 + (minuto || 0);
+}
+function salidaAjustadaHoras(horaEntrada, horaSalida, diasDespuesSalida = 0) {
+  const entrada = minutosHora(horaEntrada);
+  let salida = minutosHora(horaSalida);
+  if (entrada == null || salida == null) return salida;
+  salida += Math.max(0, diasDespuesSalida) * 24 * 60;
+  if (diasDespuesSalida === 0 && salida < entrada) salida += 24 * 60;
+  return salida / 60;
+}
+function duracionJornadaHoras(horaEntrada, horaSalida, diasDespuesSalida = 0) {
+  const entrada = minutosHora(horaEntrada);
+  let salida = minutosHora(horaSalida);
+  if (entrada == null || salida == null) return 0;
+  salida += Math.max(0, diasDespuesSalida) * 24 * 60;
+  if (diasDespuesSalida === 0 && salida < entrada) salida += 24 * 60;
+  return round2((salida - entrada) / 60);
+}
 function esTemporada(fecha) {
   return temporadas.some(t =>
     t.activa &&
@@ -337,28 +358,35 @@ function calculoJornadaReal(r) {
     return {
       horasAcumuladasEntrada: r.horasAcumuladasEntrada || 0,
       horasAcumuladasSalidas: r.horasAcumuladasSalidas || 0,
-      horasExtraPagadas: r.horasExtraPagadas || 0
+      horasExtraPagadas: r.horasExtraPagadas || 0,
+      llegadaTardeHoras: r.llegadaTardeHoras || 0,
+      salidaTempranoHoras: r.salidaTempranoHoras || 0
     };
   }
   if (!r.horaEntrada || !r.horaSalida) {
-    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: 0 };
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: 0, llegadaTardeHoras: 0, salidaTempranoHoras: 0 };
   }
 
   const entrada = parseHHMM(r.horaEntrada);
-  const salida = parseHHMM(r.horaSalida);
+  const diasDespuesSalida = Number(r.diasDespuesSalida) || 0;
+  const salida = salidaAjustadaHoras(r.horaEntrada, r.horaSalida, diasDespuesSalida);
   const horarioDia = horarioEsperado(r.fecha);
   if (!horarioDia) {
     if (r.modoDiaEspecial === "banco") {
       return {
         horasAcumuladasEntrada: 0,
-        horasAcumuladasSalidas: round2(Math.max(0, salida - entrada)),
-        horasExtraPagadas: 0
+        horasAcumuladasSalidas: duracionJornadaHoras(r.horaEntrada, r.horaSalida, diasDespuesSalida),
+        horasExtraPagadas: 0,
+        llegadaTardeHoras: 0,
+        salidaTempranoHoras: 0
       };
     }
     return {
       horasAcumuladasEntrada: 0,
       horasAcumuladasSalidas: 0,
-      horasExtraPagadas: round2(Math.max(0, salida - entrada))
+      horasExtraPagadas: duracionJornadaHoras(r.horaEntrada, r.horaSalida, diasDespuesSalida),
+      llegadaTardeHoras: 0,
+      salidaTempranoHoras: 0
     };
   }
 
@@ -366,10 +394,12 @@ function calculoJornadaReal(r) {
   const salidaEsperada = parseHHMM(horarioDia.salida);
   const antes = round2(Math.max(0, entradaEsperada - entrada));
   const despues = round2(Math.max(0, salida - salidaEsperada));
+  const llegadaTardeHoras = round2(Math.max(0, entrada - entradaEsperada));
+  const salidaTempranoHoras = round2(Math.max(0, salidaEsperada - salida));
   if (esTemporada(r.fecha)) {
-    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues) };
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues), llegadaTardeHoras, salidaTempranoHoras };
   }
-  return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0 };
+  return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0, llegadaTardeHoras, salidaTempranoHoras };
 }
 function gananciaBanco(r) {
   if (r.tipo === "normal") {
@@ -593,6 +623,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           const [hora, minuto] = hhmm.split(":").map(Number);
           return ((hora || 0) * 60 + (minuto || 0)) / 1440;
         }
+        const calculoReal = calculoJornadaReal(reg);
 
         const filaExcel = indice + 3;
         const horarioDia = horarioEsperado(fecha);
@@ -609,25 +640,25 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           const enTemporada = esTemporada(fecha);
           formulaLlegada = {
             formula: `IF(OR(D${filaExcel}="",D${filaExcel}<=TIME(${horaEntradaFormula})),"",ROUND((D${filaExcel}-TIME(${horaEntradaFormula}))*24,2)/24)`,
-            result: reg.llegadaTardeHoras || ""
+            result: calculoReal.llegadaTardeHoras || ""
           };
           formulaEntradaAntes = enTemporada
             ? { formula: '""', result: "" }
             : {
                 formula: `IF(OR(D${filaExcel}="",D${filaExcel}>=TIME(${horaEntradaFormula})),"",ROUND((TIME(${horaEntradaFormula})-D${filaExcel})*24,2)/24)`,
-                result: reg.horasAcumuladasEntrada || ""
+                result: calculoReal.horasAcumuladasEntrada || ""
               };
           formulaSalidaDespues = enTemporada
             ? { formula: '""', result: "" }
             : {
-                formula: `IF(OR(E${filaExcel}="",E${filaExcel}<=TIME(${horaSalidaFormula})),"",ROUND((E${filaExcel}-TIME(${horaSalidaFormula}))*24,2)/24)`,
-                result: reg.horasAcumuladasSalidas || ""
+                formula: `IF(OR(D${filaExcel}="",E${filaExcel}=""),"",ROUND(MAX(0,(E${filaExcel}+${Number(reg.diasDespuesSalida) || 0}+${(Number(reg.diasDespuesSalida) === 0 ? `IF(D${filaExcel}>E${filaExcel},1,0)` : "0")}-TIME(${horaSalidaFormula})))*24,2)/24)`,
+                result: calculoReal.horasAcumuladasSalidas || ""
               };
         } else {
           formulaSalidaDespues = reg.modoDiaEspecial === "banco"
             ? {
-                formula: `IF(OR(D${filaExcel}="",E${filaExcel}=""),"",ROUND(MAX(0,E${filaExcel}-D${filaExcel})*24,2)/24)`,
-                result: reg.horasAcumuladasSalidas || ""
+                formula: `IF(OR(D${filaExcel}="",E${filaExcel}=""),"",IF(D${filaExcel}>E${filaExcel},ROUND((E${filaExcel}+1-D${filaExcel})*24,2)/24,ROUND(MAX(0,E${filaExcel}-D${filaExcel})*24,2)/24))`,
+                result: calculoReal.horasAcumuladasSalidas || ""
               }
             : { formula: '""', result: "" };
         }
@@ -651,7 +682,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           },
           "Observaciones": reg.observaciones || "",
           _llegadaTarde: (reg.llegadaTardeHoras || 0) > 0,
-          _salidaTemprano: (reg.salidaTempranoHoras || 0) > 0
+          _salidaTemprano: (reg.salidaTempranoHoras || 0) > 0,
+          _diasDespuesSalida: Number(reg.diasDespuesSalida) || 0
         };
       }
 
@@ -762,7 +794,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         (reg.horasExtraPagadas || 0) > 0 &&
         (reg.horasAcumuladasSalidas || 0) === 0;
       if (!enTemporada && !extraPagada) {
-        componentes.push(`MAX(0,${columnaSalida}-${horaExcel(horarioDia.salida)})`);
+        componentes.push(`MAX(0,IF(${columnaSalida}<${columnaEntrada},${columnaSalida}+1,${columnaSalida})-${horaExcel(horarioDia.salida)})`);
       }
     } else if (reg?.tipo === "normal" && reg.modoDiaEspecial === "banco") {
       componentes.push(`MAX(0,${columnaSalida}-${columnaEntrada})`);
@@ -878,6 +910,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
 
       const horasExtra = horasExtraPagadasReal(reg);
       fila[columnas.extras] = horasExtra > 0 ? horasExtra : "";
+      fila._diasDespuesSalida = Number(reg.diasDespuesSalida) || 0;
       fila[`_${columnas.entrada}LlegadaTarde`] = (reg.llegadaTardeHoras || 0) > 0;
       fila[`_${columnas.salida}SalidaTemprano`] = (reg.salidaTempranoHoras || 0) > 0;
       totalHorasExtra = round2(totalHorasExtra + horasExtra);
