@@ -2,7 +2,7 @@
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  collection, onSnapshot, query, orderBy
+  collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, formatoDiasHoras, ordenarEmpleados, coincideBusqueda } from "./formato.js";
 import {
@@ -12,6 +12,8 @@ import {
 let empleados = [];
 let registros = [];
 let temporadas = [];
+let feriados = [];
+let horario = { entrada: "08:00", salida: "17:00", entradaSabado: "08:00", salidaSabado: "12:00" };
 
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -37,6 +39,21 @@ function iniciarListeners() {
   });
   onSnapshot(query(collection(db, "temporadas"), orderBy("fechaInicio", "desc")), (snap) => {
     temporadas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGrid();
+  });
+  onSnapshot(collection(db, "feriados"), (snap) => {
+    feriados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGrid();
+  });
+  onSnapshot(doc(db, "config", "horario"), (snap) => {
+    if (snap.exists()) {
+      horario = {
+        entrada: snap.data().entrada || "08:00",
+        salida: snap.data().salida || "17:00",
+        entradaSabado: snap.data().entradaSabado || "08:00",
+        salidaSabado: snap.data().salidaSabado || "12:00"
+      };
+    }
     renderGrid();
   });
 }
@@ -67,6 +84,11 @@ function etiquetaFecha(fechaStr) {
   return `${dia}-${MESES_CORTOS[mes - 1]}`;
 }
 
+function toMinutos(hhmm) {
+  if (!hhmm) return null;
+  const [hora, minuto] = hhmm.split(":").map(Number);
+  return hora * 60 + (minuto || 0);
+}
 function round2(n) { return Math.round(n * 100) / 100; }
 function esTemporada(fecha) {
   return temporadas.some(t =>
@@ -76,6 +98,24 @@ function esTemporada(fecha) {
   );
 }
 function gananciaBanco(r) {
+  if (r.tipo === "normal") {
+    const entrada = toMinutos(r.horaEntrada);
+    const salida = toMinutos(r.horaSalida);
+    if (entrada == null || salida == null) return 0;
+    const especial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
+    if (especial) {
+      if (r.modoDiaEspecial === "banco") return round2(Math.max(0, salida - entrada) / 60);
+      return 0;
+    }
+    const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
+    const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
+    const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
+    if (esTemporada(r.fecha)) return 0;
+    return round2((Math.max(0, entradaEsperada - entrada) + Math.max(0, salida - salidaEsperada)) / 60);
+  }
+  if (r.modoDiaEspecial === "banco") {
+    return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+  }
   if (esTemporada(r.fecha)) return 0;
   return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
 }

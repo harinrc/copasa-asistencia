@@ -85,6 +85,39 @@ function esTemporada(fecha) {
     (!t.fechaFin || fecha <= t.fechaFin)
   );
 }
+
+function calculoJornadaReal(r) {
+  if (r.tipo !== "normal") {
+    return {
+      horasAcumuladasEntrada: r.horasAcumuladasEntrada || 0,
+      horasAcumuladasSalidas: r.horasAcumuladasSalidas || 0,
+      horasExtraPagadas: r.horasExtraPagadas || 0
+    };
+  }
+  if (!r.horaEntrada || !r.horaSalida) {
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: 0 };
+  }
+
+  const entrada = toMinutos(r.horaEntrada);
+  const salida = toMinutos(r.horaSalida);
+  const horarioDia = horarioEsperado(r.fecha);
+  if (!horarioDia) {
+    const trabajadas = round2(Math.max(0, salida - entrada) / 60);
+    if (r.modoDiaEspecial === "banco") {
+      return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: trabajadas, horasExtraPagadas: 0 };
+    }
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: trabajadas };
+  }
+
+  const entradaEsperada = toMinutos(horarioDia.entrada);
+  const salidaEsperada = toMinutos(horarioDia.salida);
+  const antes = round2(Math.max(0, entradaEsperada - entrada) / 60);
+  const despues = round2(Math.max(0, salida - salidaEsperada) / 60);
+  if (esTemporada(r.fecha)) {
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues) };
+  }
+  return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0 };
+}
 function esDiaEspecial(fecha) {
   return esFeriado(fecha) || new Date(`${fecha}T00:00:00`).getDay() === 0;
 }
@@ -108,6 +141,10 @@ function horasJornadaEsperada(fecha) {
 
 // ---------------- Saldo del banco de horas (para avisar deudas) ----------------
 function gananciaBanco(r) {
+  if (r.tipo === "normal") {
+    const calculo = calculoJornadaReal(r);
+    return round2(calculo.horasAcumuladasEntrada + calculo.horasAcumuladasSalidas);
+  }
   if (esTemporada(r.fecha)) return 0;
   return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
 }
@@ -334,9 +371,7 @@ function renderRegistroDiario() {
     const acumuladoHastaFecha = round2(
       (saldoBaseActivo ? (emp.saldoInicialHoras || 0) : 0) +
       registrosHastaFecha.reduce((total, r) =>
-        total + (r.horasAcumuladasEntrada || 0) +
-        (r.horasAcumuladasSalidas || 0) -
-        deduccionBanco(r), 0)
+        total + gananciaBanco(r) - deduccionBanco(r), 0)
     );
 
     if (!regReal) {
@@ -363,6 +398,7 @@ function renderRegistroDiario() {
       const reg = regReal;
       const esNormal = reg.tipo === "normal";
       const totalDia = gananciaBanco(reg) - deduccionBanco(reg);
+      const calculoReal = calculoJornadaReal(reg);
       tr.innerHTML = `
         <td>${indice + 1}</td>
         <td>${escapeHtml(emp.cargo || "")}</td>
@@ -372,9 +408,9 @@ function renderRegistroDiario() {
         <td class="${reg.salidaTempranoHoras > 0 ? "celda-incidencia" : ""}">${reg.horaSalida || (esNormal ? "—" : "—")}</td>
         <td>${esNormal ? formatoHHMM(reg.llegadaTardeHoras || 0) : "—"}</td>
         <td>${esNormal ? formatoHHMM(reg.salidaTempranoHoras || 0) : "—"}</td>
-        <td>${formatoHHMM(reg.horasExtraPagadas || 0)}</td>
-        <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasEntrada || 0)) : "—"}</td>
-        <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasSalidas || 0)) : "—"}</td>
+        <td>${esNormal ? formatoHHMM(calculoReal.horasExtraPagadas) : "—"}</td>
+        <td>${esNormal ? formatoHHMM(calculoReal.horasAcumuladasEntrada) : "—"}</td>
+        <td>${esNormal ? formatoHHMM(calculoReal.horasAcumuladasSalidas) : "—"}</td>
         <td>${formatoHHMM(totalDia)}</td>
         <td>${formatoHHMM(acumuladoHastaFecha)}</td>
         <td>${escapeHtml(reg.observaciones || "")}</td>
@@ -392,11 +428,12 @@ function renderRegistroDiario() {
   const totalesDia = empleadosFiltrados.reduce((total, emp) => {
     const reg = registros.find(r => r.employeeId === emp.id && r.fecha === fecha);
     if (!reg) return total;
+    const calculoReal = calculoJornadaReal(reg);
     total.llegadaTarde += reg.llegadaTardeHoras || 0;
     total.salidaTemprano += reg.salidaTempranoHoras || 0;
-    total.extrasPagadas += reg.horasExtraPagadas || 0;
-    total.entrada += reg.horasAcumuladasEntrada || 0;
-    total.salida += reg.horasAcumuladasSalidas || 0;
+    total.extrasPagadas += calculoReal.horasExtraPagadas;
+    total.entrada += calculoReal.horasAcumuladasEntrada;
+    total.salida += calculoReal.horasAcumuladasSalidas;
     total.control += gananciaBanco(reg) - deduccionBanco(reg);
     return total;
   }, { llegadaTarde: 0, salidaTemprano: 0, extrasPagadas: 0, entrada: 0, salida: 0, control: 0 });

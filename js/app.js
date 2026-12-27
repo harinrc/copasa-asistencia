@@ -332,28 +332,57 @@ function esTemporada(fecha) {
     (!t.fechaFin || fecha <= t.fechaFin)
   );
 }
+function calculoJornadaReal(r) {
+  if (r.tipo !== "normal") {
+    return {
+      horasAcumuladasEntrada: r.horasAcumuladasEntrada || 0,
+      horasAcumuladasSalidas: r.horasAcumuladasSalidas || 0,
+      horasExtraPagadas: r.horasExtraPagadas || 0
+    };
+  }
+  if (!r.horaEntrada || !r.horaSalida) {
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: 0 };
+  }
+
+  const entrada = parseHHMM(r.horaEntrada);
+  const salida = parseHHMM(r.horaSalida);
+  const horarioDia = horarioEsperado(r.fecha);
+  if (!horarioDia) {
+    if (r.modoDiaEspecial === "banco") {
+      return {
+        horasAcumuladasEntrada: 0,
+        horasAcumuladasSalidas: round2(Math.max(0, salida - entrada)),
+        horasExtraPagadas: 0
+      };
+    }
+    return {
+      horasAcumuladasEntrada: 0,
+      horasAcumuladasSalidas: 0,
+      horasExtraPagadas: round2(Math.max(0, salida - entrada))
+    };
+  }
+
+  const entradaEsperada = parseHHMM(horarioDia.entrada);
+  const salidaEsperada = parseHHMM(horarioDia.salida);
+  const antes = round2(Math.max(0, entradaEsperada - entrada));
+  const despues = round2(Math.max(0, salida - salidaEsperada));
+  if (esTemporada(r.fecha)) {
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues) };
+  }
+  return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0 };
+}
 function gananciaBanco(r) {
-  const entrada = esTemporada(r.fecha) ? 0 : (r.horasAcumuladasEntrada || 0);
-  const salida = esTemporada(r.fecha) ? 0 : (r.horasAcumuladasSalidas || 0);
+  if (r.tipo === "normal") {
+    const calculo = calculoJornadaReal(r);
+    return round2(calculo.horasAcumuladasEntrada + calculo.horasAcumuladasSalidas);
+  }
+  const entrada = r.horasAcumuladasEntrada || 0;
+  const salida = r.horasAcumuladasSalidas || 0;
   return entrada + salida;
 }
 
 function horasExtraPagadasReal(r) {
-  if (r.tipo !== "normal") {
-    return r.horasExtraPagadas || 0;
-  }
-  const horarioDia = horarioEsperado(r.fecha);
-  if (!horarioDia) {
-    return r.modoDiaEspecial === "banco" ? 0 : (r.horasExtraPagadas || 0);
-  }
-  if (!esTemporada(r.fecha) || !r.horaEntrada || !r.horaSalida) return 0;
-  const entrada = parseHHMM(r.horaEntrada);
-  const salida = parseHHMM(r.horaSalida);
-  const entradaEsperada = parseHHMM(horarioDia.entrada);
-  const salidaEsperada = parseHHMM(horarioDia.salida);
-  const antes = Math.max(0, entradaEsperada - entrada);
-  const despues = Math.max(0, salida - salidaEsperada);
-  return round2(antes + despues);
+  return round2(calculoJornadaReal(r).horasExtraPagadas);
 }
 function deduccionBanco(r) {
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
