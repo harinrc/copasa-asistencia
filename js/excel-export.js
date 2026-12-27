@@ -27,7 +27,8 @@ export function formulaSumaDuraciones(rango) {
 export function etiquetasFechasExcel(fechas) {
   return fechas.map((fecha) => {
     const [anio, mes, dia] = fecha.split("-").map(Number);
-    return `${String(dia).padStart(2, "0")}-${String(mes).padStart(2, "0")}-${anio}`;
+    const fechaActual = new Date(anio, mes - 1, dia);
+    return `${DIAS_SEMANA[fechaActual.getDay()].toUpperCase()} - ${String(dia).padStart(2, "0")}-${String(mes).padStart(2, "0")}-${anio}`;
   });
 }
 
@@ -321,11 +322,11 @@ async function exportarConPlantilla(hojas, nombreArchivo) {
   const fechasExcel = fechas.map((fecha) => new Date(`${fecha}T00:00:00`));
   if (acumulado) {
     limpiarZonaFechas(acumulado, 9, 13, acumulado.rowCount);
-    prepararEncabezadosFechas(acumulado, fechasExcel, 9, 13, 14, (fecha) => fecha.getDate());
+    prepararEncabezadosFechas(acumulado, fechasExcel, 9, 13, 14, (fecha) => `${DIAS_SEMANA[fecha.getDay()].toUpperCase()} - ${String(fecha.getDate()).padStart(2, "0")}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${fecha.getFullYear()}`);
   }
   if (deducido) {
     limpiarZonaFechas(deducido, 4, 3, deducido.rowCount);
-    prepararEncabezadosFechas(deducido, fechasExcel, 4, 3, 4, (fecha) => `${fecha.getDate()}-${MESES_CORTOS[fecha.getMonth()]}`);
+    prepararEncabezadosFechas(deducido, fechasExcel, 4, 3, 4, (fecha) => `${DIAS_SEMANA[fecha.getDay()].toUpperCase()} - ${String(fecha.getDate()).padStart(2, "0")}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${fecha.getFullYear()}`);
   }
   escribirResumenPlantilla(acumulado, resumenAcumulado?.filas || [], 15, "acumulado", fechasExcel, 9);
   escribirResumenPlantilla(deducido, resumenDeducido?.filas || [], 5, "deducido", fechasExcel, 4);

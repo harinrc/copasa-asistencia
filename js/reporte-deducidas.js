@@ -82,7 +82,12 @@ function etiquetaFecha(fechaStr) {
 function round2(n) { return Math.round(n * 100) / 100; }
 function toMinutos(hhmm) {
   if (!hhmm) return null;
-  const [hora, minuto] = hhmm.split(":").map(Number);
+  if (typeof hhmm === "number") return round2(hhmm) * 60;
+  const partes = String(hhmm).trim().split(":");
+  if (partes.length < 2) return null;
+  const hora = Number(partes[0]);
+  const minuto = Number(partes[1]);
+  if (!Number.isFinite(hora) || !Number.isFinite(minuto)) return null;
   return hora * 60 + (minuto || 0);
 }
 function incidenciaReal(r) {
@@ -197,7 +202,7 @@ function renderGrid() {
       const thead = tabla.querySelector("thead tr");
       const tbody = tabla.querySelector("tbody");
       if (thead) thead.innerHTML = "<th>N°</th><th>Empleado</th><th>Cargo</th>";
-      if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo cargar el reporte. Actualice la aplicación e intente nuevamente.</td></tr>';
+      if (tbody) tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo cargar el reporte: ${escapeHtml(error?.message || "error desconocido")}.</td></tr>`;
     }
   }
 }

@@ -86,10 +86,25 @@ function etiquetaFecha(fechaStr) {
 
 function toMinutos(hhmm) {
   if (!hhmm) return null;
-  const [hora, minuto] = hhmm.split(":").map(Number);
+  if (typeof hhmm === "number") return round2(hhmm) * 60;
+  const partes = String(hhmm).trim().split(":");
+  if (partes.length < 2) return null;
+  const hora = Number(partes[0]);
+  const minuto = Number(partes[1]);
+  if (!Number.isFinite(hora) || !Number.isFinite(minuto)) return null;
   return hora * 60 + (minuto || 0);
 }
 function round2(n) { return Math.round(n * 100) / 100; }
+function calculoSeguro(nombre, fn, valorFallback = 0) {
+  try {
+    const valor = fn();
+    if (typeof valor === "number") return Number.isFinite(valor) ? valor : valorFallback;
+    return valor == null ? valorFallback : valor;
+  } catch (error) {
+    console.error(`Error al calcular ${nombre}:`, error);
+    return valorFallback;
+  }
+}
 function esTemporada(fecha) {
   return temporadas.some(t =>
     t.activa &&
@@ -221,16 +236,17 @@ function renderGridCalculado() {
   empleados
     .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
     .forEach((emp, indice) => {
-    const propios = registros.filter(r => r.employeeId === emp.id);
+    const propios = registros.filter(r => r?.employeeId === emp.id);
+    if (!emp?.id) return;
     const enPeriodo = propios.filter(r =>
       r.fecha >= fechas[0] &&
       r.fecha <= fechas[fechas.length - 1] &&
       (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
     );
-    const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + gananciaBanco(r), 0));
-    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + deduccionBanco(r), 0));
-    const saldoInicialPeriodo = calcularSaldoBancoInicioPeriodo(emp, fechas[0], fechas[fechas.length - 1]);
-    const saldoTotal = calcularBancoEmpleado(emp, fechas[fechas.length - 1]);
+    const ganadoPeriodo = round2(enPeriodo.reduce((a, r) => a + calculoSeguro("ganancia acumulada", () => gananciaBanco(r)), 0));
+    const gastadoPeriodo = round2(enPeriodo.reduce((a, r) => a + calculoSeguro("deducción acumulada", () => deduccionBanco(r)), 0));
+    const saldoInicialPeriodo = calculoSeguro("saldo inicial acumulado", () => calcularSaldoBancoInicioPeriodo(emp, fechas[0], fechas[fechas.length - 1]));
+    const saldoTotal = calculoSeguro("saldo acumulado", () => calcularBancoEmpleado(emp, fechas[fechas.length - 1]));
     const netoPeriodo = round2(ganadoPeriodo - gastadoPeriodo);
     const resumenHtml = `
       <td class="resumen">${formatoHHMM(saldoInicialPeriodo)}</td>
@@ -245,8 +261,8 @@ function renderGridCalculado() {
       if (emp.saldoInicialFecha && f < emp.saldoInicialFecha) {
         return `<td class="celda-vacia">—</td>`;
       }
-      const { texto, clase } = celdaAcumulado(reg);
-      return `<td class="${clase}">${texto}</td>`;
+      const celda = calculoSeguro("celda acumulada", () => celdaAcumulado(reg), { texto: "—", clase: "celda-vacia" });
+      return `<td class="${celda.clase}">${celda.texto}</td>`;
     }).join("");
 
     const tr = document.createElement("tr");
@@ -261,7 +277,7 @@ function renderGridCalculado() {
         const emp = empleados.find(e => e.id === r.employeeId);
         return emp?.saldoInicialFecha && fecha < emp.saldoInicialFecha
           ? total
-          : total + gananciaBanco(r);
+          : total + calculoSeguro("ganancia diaria acumulada", () => gananciaBanco(r));
       }, 0);
   });
   const totalGeneral = round2(totalesDia.reduce((total, horas) => total + horas, 0));
@@ -272,7 +288,10 @@ function renderGridCalculado() {
       r.fecha <= fechas[fechas.length - 1] &&
       (!emp.saldoInicialFecha || r.fecha >= emp.saldoInicialFecha)
     );
-    return total + periodo.reduce((saldo, r) => saldo + gananciaBanco(r) - deduccionBanco(r), 0);
+    return total + periodo.reduce((saldo, r) =>
+      saldo +
+      calculoSeguro("ganancia neta acumulada", () => gananciaBanco(r)) -
+      calculoSeguro("deducción neta acumulada", () => deduccionBanco(r)), 0);
   }, 0));
   const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
@@ -299,7 +318,7 @@ function renderGrid() {
       const thead = tabla.querySelector("thead tr");
       const tbody = tabla.querySelector("tbody");
       if (thead) thead.innerHTML = "<th>N°</th><th>Empleado</th><th>Cargo</th>";
-      if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo cargar el reporte. Actualice la aplicación e intente nuevamente.</td></tr>';
+      if (tbody) tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo cargar el reporte: ${escapeHtml(error?.message || "error desconocido")}.</td></tr>`;
     }
   }
 }
