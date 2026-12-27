@@ -590,7 +590,14 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
         fila.getCell(primeraColumna).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
         fila.getCell(primeraColumna).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
       }
-      if (datos._salidaTempranoPorFecha?.[indiceFecha]) {
+      const diasCruce = Number(datos._cruceSalidaPorFecha?.[indiceFecha]) || 0;
+      if (diasCruce > 0) {
+        const celdaSalida = fila.getCell(primeraColumna + 1);
+        celdaSalida.note = diasCruce === 1
+          ? "Salida al día siguiente."
+          : `Salida ${diasCruce} días después del día de entrada.`;
+      }
+      if (datos._salidaTempranoPorFecha?.[indiceFecha] && diasCruce === 0) {
         fila.getCell(primeraColumna + 1).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
         fila.getCell(primeraColumna + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
       }
@@ -951,7 +958,14 @@ function escribirHojaHorasExtrasPeriodo(wb, hoja) {
         fila.getCell(primeraColumna).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
         fila.getCell(primeraColumna).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
       }
-      if (datos[`_${fecha.salida}SalidaTemprano`] && datos[fecha.salida] !== "") {
+      const diasCruce = Number(datos[`_${fecha.salida}CruceDias`] || 0);
+      if (diasCruce > 0) {
+        const celdaSalida = fila.getCell(primeraColumna + 1);
+        celdaSalida.note = diasCruce === 1
+          ? "Salida al día siguiente."
+          : `Salida ${diasCruce} días después del día de entrada.`;
+      }
+      if (datos[`_${fecha.salida}SalidaTemprano`] && datos[fecha.salida] !== "" && diasCruce === 0) {
         fila.getCell(primeraColumna + 1).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
         fila.getCell(primeraColumna + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
       }

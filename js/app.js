@@ -657,7 +657,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         } else {
           formulaSalidaDespues = reg.modoDiaEspecial === "banco"
             ? {
-                formula: `IF(OR(D${filaExcel}="",E${filaExcel}=""),"",IF(D${filaExcel}>E${filaExcel},ROUND((E${filaExcel}+1-D${filaExcel})*24,2)/24,ROUND(MAX(0,E${filaExcel}-D${filaExcel})*24,2)/24))`,
+                formula: `IF(OR(D${filaExcel}="",E${filaExcel}=""),"",ROUND(MAX(0,(E${filaExcel}+${Number(reg.diasDespuesSalida) || 0}+${(Number(reg.diasDespuesSalida) === 0 ? `IF(D${filaExcel}>E${filaExcel},1,0)` : "0")}-D${filaExcel})*24),2)/24)`,
                 result: calculoReal.horasAcumuladasSalidas || ""
               }
             : { formula: '""', result: "" };
@@ -681,8 +681,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
             result: formulaTotal
           },
           "Observaciones": reg.observaciones || "",
-          _llegadaTarde: (reg.llegadaTardeHoras || 0) > 0,
-          _salidaTemprano: (reg.salidaTempranoHoras || 0) > 0,
+          _llegadaTarde: calculoReal.llegadaTardeHoras > 0,
+          _salidaTemprano: calculoReal.salidaTempranoHoras > 0,
           _diasDespuesSalida: Number(reg.diasDespuesSalida) || 0
         };
       }
@@ -797,7 +797,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         componentes.push(`MAX(0,IF(${columnaSalida}<${columnaEntrada},${columnaSalida}+1,${columnaSalida})-${horaExcel(horarioDia.salida)})`);
       }
     } else if (reg?.tipo === "normal" && reg.modoDiaEspecial === "banco") {
-      componentes.push(`MAX(0,${columnaSalida}-${columnaEntrada})`);
+      const diasCruce = Number(reg.diasDespuesSalida) || 0;
+      componentes.push(`MAX(0,${columnaSalida}+${diasCruce}-${columnaEntrada} + ${diasCruce === 0 ? `IF(${columnaSalida}<${columnaEntrada},1,0)` : "0"})`);
     } else {
       return null;
     }
@@ -815,7 +816,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       _employeeId: emp.id,
       _especiales: {},
       _llegadaTardePorFecha: {},
-      _salidaTempranoPorFecha: {}
+      _salidaTempranoPorFecha: {},
+      _cruceSalidaPorFecha: {}
     };
     const avisos = [];
 
@@ -837,8 +839,13 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       } else if (reg.tipo === "normal") {
         fila[columnas.entrada] = datosDia.Entrada;
         fila[columnas.salida] = datosDia.Salida;
-        fila._llegadaTardePorFecha[indiceFecha] = (reg.llegadaTardeHoras || 0) > 0;
-        fila._salidaTempranoPorFecha[indiceFecha] = (reg.salidaTempranoHoras || 0) > 0;
+        const calculoReal = calculoJornadaReal(reg);
+        fila._llegadaTardePorFecha[indiceFecha] = calculoReal.llegadaTardeHoras > 0;
+        fila._salidaTempranoPorFecha[indiceFecha] = calculoReal.salidaTempranoHoras > 0;
+        const entradaDecimal = parseHHMM(reg.horaEntrada);
+        const salidaDecimal = parseHHMM(reg.horaSalida);
+        fila._cruceSalidaPorFecha[indiceFecha] = Number(reg.diasDespuesSalida) ||
+          (salidaDecimal < entradaDecimal ? 1 : 0);
         const horarioDia = horarioEsperado(hoja.fecha);
         const horasAcumuladas = (datosDia["HORAS ACUMULADAS ENTRADA"]?.result || 0)
           + (datosDia["HORAS ACUMULADAS SALIDAS"]?.result || 0);
@@ -911,8 +918,13 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const horasExtra = horasExtraPagadasReal(reg);
       fila[columnas.extras] = horasExtra > 0 ? horasExtra : "";
       fila._diasDespuesSalida = Number(reg.diasDespuesSalida) || 0;
-      fila[`_${columnas.entrada}LlegadaTarde`] = (reg.llegadaTardeHoras || 0) > 0;
-      fila[`_${columnas.salida}SalidaTemprano`] = (reg.salidaTempranoHoras || 0) > 0;
+      const calculoReal = calculoJornadaReal(reg);
+      fila[`_${columnas.entrada}LlegadaTarde`] = calculoReal.llegadaTardeHoras > 0;
+      fila[`_${columnas.salida}SalidaTemprano`] = calculoReal.salidaTempranoHoras > 0;
+      const entradaDecimal = parseHHMM(reg.horaEntrada);
+      const salidaDecimal = parseHHMM(reg.horaSalida);
+      fila[`_${columnas.salida}CruceDias`] = Number(reg.diasDespuesSalida) ||
+        (salidaDecimal < entradaDecimal ? 1 : 0);
       totalHorasExtra = round2(totalHorasExtra + horasExtra);
     });
 
