@@ -151,11 +151,12 @@ function gananciaBanco(r) {
   return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
 }
 function deduccionBanco(r) {
+  if (r.coberturaTardanza === "acumulado") {
+    const incidencia = calculoJornadaReal(r);
+    return round2(incidencia.llegadaTardeHoras + incidencia.salidaTempranoHoras);
+  }
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;
-  if (r.coberturaTardanza === "acumulado") {
-    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
-  }
   return 0;
 }
 

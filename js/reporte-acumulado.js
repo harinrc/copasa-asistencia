@@ -128,11 +128,22 @@ function gananciaBanco(r) {
   return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
 }
 function deduccionBanco(r) {
+  if (r.coberturaTardanza === "acumulado") {
+    const entrada = toMinutos(r.horaEntrada);
+    let salida = toMinutos(r.horaSalida);
+    if (entrada == null || salida == null) return 0;
+    const especial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
+    if (especial) return 0;
+    const dias = Number(r.diasDespuesSalida) || 0;
+    salida += dias * 24 * 60;
+    if (dias === 0 && salida < entrada) salida += 24 * 60;
+    const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
+    const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
+    const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
+    return round2((Math.max(0, entrada - entradaEsperada) + Math.max(0, salidaEsperada - salida)) / 60);
+  }
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;
-  if (r.coberturaTardanza === "acumulado") {
-    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
-  }
   return 0;
 }
 

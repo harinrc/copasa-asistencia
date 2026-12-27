@@ -415,20 +415,30 @@ function horasExtraPagadasReal(r) {
   return round2(calculoJornadaReal(r).horasExtraPagadas);
 }
 function deduccionBanco(r) {
+  if (r.coberturaTardanza === "acumulado") {
+    const incidencia = calculoJornadaReal(r);
+    return round2(incidencia.llegadaTardeHoras + incidencia.salidaTempranoHoras);
+  }
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;
-  if (r.coberturaTardanza === "acumulado") {
-    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
-  }
   return 0;
 }
 function deduccionVacaciones(r) {
   if (r.tipo === "vacaciones") return 8;
-  if ((r.horasDeducidasVacaciones || 0) > 0) return round2(r.horasDeducidasVacaciones);
   if (r.coberturaTardanza === "vacaciones") {
-    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
+    const incidencia = calculoJornadaReal(r);
+    return round2(incidencia.llegadaTardeHoras + incidencia.salidaTempranoHoras);
   }
+  if ((r.horasDeducidasVacaciones || 0) > 0) return round2(r.horasDeducidasVacaciones);
   return 0;
+}
+function deduccionSalario(r) {
+  if (r.tipo === "falta") return round2(r.horasDeducidasSalario || 8);
+  if (r.coberturaTardanza === "salario") {
+    const incidencia = calculoJornadaReal(r);
+    return round2(incidencia.llegadaTardeHoras + incidencia.salidaTempranoHoras);
+  }
+  return round2(r.horasDeducidasSalario || 0);
 }
 
 function calcularBancoEmpleado(emp) {
@@ -865,11 +875,12 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         if (horasExtraPagadas > 0) {
           avisos.push(`${fechaAviso}: horas extras pagadas ${formatoHHMM(horasExtraPagadas)}`);
         }
-        if ((reg.llegadaTardeHoras || 0) > 0) {
-          avisos.push(`${fechaAviso}: llegada tarde ${formatoHHMM(reg.llegadaTardeHoras)}`);
+        const incidenciaReal = calculoJornadaReal(reg);
+        if (incidenciaReal.llegadaTardeHoras > 0) {
+          avisos.push(`${fechaAviso}: llegada tarde ${formatoHHMM(incidenciaReal.llegadaTardeHoras)}`);
         }
-        if ((reg.salidaTempranoHoras || 0) > 0) {
-          avisos.push(`${fechaAviso}: salida antes de hora ${formatoHHMM(reg.salidaTempranoHoras)}`);
+        if (incidenciaReal.salidaTempranoHoras > 0) {
+          avisos.push(`${fechaAviso}: salida antes de hora ${formatoHHMM(incidenciaReal.salidaTempranoHoras)}`);
         }
         const horasDeducidas = deduccionBanco(reg);
         if (horasDeducidas > 0) {
@@ -1141,7 +1152,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       (total, reg) => total + horasExtraPagadasReal(reg), 0
     ));
     const horasSalario = round2(registrosEmpleadoPeriodo.reduce(
-      (total, reg) => total + ((reg.horasDeducidasSalario || 0) || (reg.tipo === "falta" ? 8 : 0)), 0
+      (total, reg) => total + deduccionSalario(reg), 0
     ));
     const horasVacaciones = round2(registrosEmpleadoPeriodo.reduce(
       (total, reg) => total + deduccionVacaciones(reg), 0

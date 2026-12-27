@@ -2,7 +2,7 @@
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  collection, onSnapshot, query, orderBy
+  collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, ordenarEmpleados, coincideBusqueda } from "./formato.js";
 import {
@@ -10,6 +10,8 @@ import {
 } from "./excel-export.js";
 
 let empleados = [];
+let feriados = [];
+let horario = { entrada: "08:00", salida: "17:00", entradaSabado: "08:00", salidaSabado: "12:00" };
 let registros = [];
 
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -32,6 +34,21 @@ function iniciarListeners() {
   });
   onSnapshot(query(collection(db, "registros"), orderBy("fecha", "desc")), (snap) => {
     registros = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGrid();
+  });
+  onSnapshot(collection(db, "feriados"), (snap) => {
+    feriados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderGrid();
+  });
+  onSnapshot(doc(db, "config", "horario"), (snap) => {
+    if (snap.exists()) {
+      horario = {
+        entrada: snap.data().entrada || "08:00",
+        salida: snap.data().salida || "17:00",
+        entradaSabado: snap.data().entradaSabado || "08:00",
+        salidaSabado: snap.data().salidaSabado || "12:00"
+      };
+    }
     renderGrid();
   });
 }
@@ -63,12 +80,35 @@ function etiquetaFecha(fechaStr) {
 }
 
 function round2(n) { return Math.round(n * 100) / 100; }
+function toMinutos(hhmm) {
+  if (!hhmm) return null;
+  const [hora, minuto] = hhmm.split(":").map(Number);
+  return hora * 60 + (minuto || 0);
+}
+function incidenciaReal(r) {
+  if (r.tipo !== "normal" || !r.horaEntrada || !r.horaSalida) return { llegada: 0, salida: 0 };
+  const esEspecial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
+  if (esEspecial) return { llegada: 0, salida: 0 };
+  const entrada = toMinutos(r.horaEntrada);
+  let salida = toMinutos(r.horaSalida);
+  const dias = Number(r.diasDespuesSalida) || 0;
+  salida += dias * 24 * 60;
+  if (dias === 0 && salida < entrada) salida += 24 * 60;
+  const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
+  const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
+  const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
+  return {
+    llegada: round2(Math.max(0, entrada - entradaEsperada) / 60),
+    salida: round2(Math.max(0, salidaEsperada - salida) / 60)
+  };
+}
 function deduccionBanco(r) {
+  if (r.coberturaTardanza === "acumulado") {
+    const incidencia = incidenciaReal(r);
+    return round2(incidencia.llegada + incidencia.salida);
+  }
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;
-  if (r.coberturaTardanza === "acumulado") {
-    return round2((r.llegadaTardeHoras || 0) + (r.salidaTempranoHoras || 0));
-  }
   return 0;
 }
 

@@ -3,13 +3,15 @@
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  collection, onSnapshot, query, orderBy
+  collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatoHHMM, ordenarEmpleados, coincideBusqueda } from "./formato.js";
 import { exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones } from "./excel-export.js";
 
 let empleados = [];
 let registros = [];
+let feriados = [];
+let horario = { entrada: "08:00", salida: "17:00", entradaSabado: "08:00", salidaSabado: "12:00" };
 
 onAuthStateChanged(auth, (user) => {
   if (!user) {
@@ -31,6 +33,21 @@ function iniciarListeners() {
     registros = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     render();
   });
+  onSnapshot(collection(db, "feriados"), (snap) => {
+    feriados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  });
+  onSnapshot(doc(db, "config", "horario"), (snap) => {
+    if (snap.exists()) {
+      horario = {
+        entrada: snap.data().entrada || "08:00",
+        salida: snap.data().salida || "17:00",
+        entradaSabado: snap.data().entradaSabado || "08:00",
+        salidaSabado: snap.data().salidaSabado || "12:00"
+      };
+    }
+    render();
+  });
 }
 
 document.getElementById("fecha-inicio").addEventListener("change", render);
@@ -45,22 +62,49 @@ function getRangoFechas() {
 
 function motivo(r) {
   if (r.tipo === "falta") return "Falta injustificada";
+  const incidencia = incidenciaReal(r);
   const partes = [];
-  if (r.llegadaTardeHoras > 0) partes.push("Llegada tarde");
-  if (r.salidaTempranoHoras > 0) partes.push("Salida temprano");
+  if (incidencia.llegada > 0) partes.push("Llegada tarde");
+  if (incidencia.salida > 0) partes.push("Salida temprano");
   return partes.join(" + ") || "—";
 }
 
 function round2(n) { return Math.round(n * 100) / 100; }
+function toMinutos(hhmm) {
+  if (!hhmm) return null;
+  const [hora, minuto] = hhmm.split(":").map(Number);
+  return hora * 60 + (minuto || 0);
+}
+function incidenciaReal(r) {
+  if (r.tipo !== "normal" || !r.horaEntrada || !r.horaSalida) return { llegada: 0, salida: 0 };
+  const esEspecial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
+  if (esEspecial) return { llegada: 0, salida: 0 };
+  const entrada = toMinutos(r.horaEntrada);
+  let salida = toMinutos(r.horaSalida);
+  const dias = Number(r.diasDespuesSalida) || 0;
+  salida += dias * 24 * 60;
+  if (dias === 0 && salida < entrada) salida += 24 * 60;
+  const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
+  const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
+  const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
+  return {
+    llegada: round2(Math.max(0, entrada - entradaEsperada) / 60),
+    salida: round2(Math.max(0, salidaEsperada - salida) / 60)
+  };
+}
 function deduccionSalario(r) {
-  if ((r.horasDeducidasSalario || 0) > 0) return round2(r.horasDeducidasSalario);
-  return r.tipo === "falta" ? 8 : 0;
+  if (r.tipo === "falta") return round2(r.horasDeducidasSalario || 8);
+  if (r.coberturaTardanza === "salario") {
+    const incidencia = incidenciaReal(r);
+    return round2(incidencia.llegada + incidencia.salida);
+  }
+  return round2(r.horasDeducidasSalario || 0);
 }
 
 function filasPeriodo() {
   const { desde, hasta } = getRangoFechas();
   return registros
-    .filter(r => r.tipo === "falta" || (r.horasDeducidasSalario || 0) > 0)
+    .filter(r => r.tipo === "falta" || deduccionSalario(r) > 0)
     .filter(r => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta));
 }
 
