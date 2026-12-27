@@ -54,12 +54,14 @@ function iniciarListeners() {
   onSnapshot(query(collection(db, "temporadas"), orderBy("fechaInicio", "desc")), (snap) => {
     temporadas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderTemporadaIndicador();
+    renderRegistroDiario();
   });
 
   onSnapshot(query(collection(db, "feriados"), orderBy("fecha", "desc")), (snap) => {
     feriados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderTemporadaIndicador();
     actualizarMenuFeriado();
+    renderRegistroDiario();
   });
 
   onSnapshot(doc(db, "config", "horario"), (snap) => {
@@ -71,6 +73,7 @@ function iniciarListeners() {
         salidaSabado: snap.data().salidaSabado || "12:00"
       };
     }
+    renderRegistroDiario();
   });
 }
 
@@ -86,37 +89,51 @@ function esTemporada(fecha) {
   );
 }
 
+function esGuardadaComoExtraPagada(r) {
+  return (r.horasExtraPagadas || 0) > 0 &&
+    (r.horasAcumuladasEntrada || 0) === 0 &&
+    (r.horasAcumuladasSalidas || 0) === 0;
+}
 function calculoJornadaReal(r) {
   if (r.tipo !== "normal") {
     return {
       horasAcumuladasEntrada: r.horasAcumuladasEntrada || 0,
       horasAcumuladasSalidas: r.horasAcumuladasSalidas || 0,
-      horasExtraPagadas: r.horasExtraPagadas || 0
+      horasExtraPagadas: r.horasExtraPagadas || 0,
+      llegadaTardeHoras: r.llegadaTardeHoras || 0,
+      salidaTempranoHoras: r.salidaTempranoHoras || 0
     };
   }
   if (!r.horaEntrada || !r.horaSalida) {
-    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: 0 };
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: 0, llegadaTardeHoras: 0, salidaTempranoHoras: 0 };
   }
 
   const entrada = toMinutos(r.horaEntrada);
-  const salida = toMinutos(r.horaSalida);
   const diasDespuesSalida = Number(r.diasDespuesSalida) || 0;
   const salidaAjustada = salidaConCruce(r.horaEntrada, r.horaSalida, diasDespuesSalida);
   const horarioDia = horarioEsperado(r.fecha);
   if (!horarioDia) {
     const trabajadas = round2(duracionJornadaMinutosConDias(r.horaEntrada, r.horaSalida, diasDespuesSalida) / 60);
     if (r.modoDiaEspecial === "banco") {
-      return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: trabajadas, horasExtraPagadas: 0 };
+      return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: trabajadas, horasExtraPagadas: 0, llegadaTardeHoras: 0, salidaTempranoHoras: 0 };
     }
-    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: trabajadas };
+    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: trabajadas, llegadaTardeHoras: 0, salidaTempranoHoras: 0 };
   }
 
   const entradaEsperada = toMinutos(horarioDia.entrada);
   const salidaEsperada = toMinutos(horarioDia.salida);
   const antes = round2(Math.max(0, entradaEsperada - entrada) / 60);
   const despues = round2(Math.max(0, salidaAjustada - salidaEsperada) / 60);
-  if (esTemporada(r.fecha)) {
-    return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues) };
+  const llegadaTardeHoras = round2(Math.max(0, entrada - entradaEsperada) / 60);
+  const salidaTempranoHoras = round2(Math.max(0, salidaEsperada - salidaAjustada) / 60);
+  if (esTemporada(r.fecha) || esGuardadaComoExtraPagada(r)) {
+    return {
+      horasAcumuladasEntrada: 0,
+      horasAcumuladasSalidas: 0,
+      horasExtraPagadas: round2(antes + despues) || round2(r.horasExtraPagadas || 0),
+      llegadaTardeHoras,
+      salidaTempranoHoras
+    };
   }
   if (round2(antes + despues) === 0) {
     const guardadas = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
@@ -124,11 +141,13 @@ function calculoJornadaReal(r) {
       return {
         horasAcumuladasEntrada: round2(r.horasAcumuladasEntrada || 0),
         horasAcumuladasSalidas: round2(r.horasAcumuladasSalidas || 0),
-        horasExtraPagadas: 0
+        horasExtraPagadas: 0,
+        llegadaTardeHoras,
+        salidaTempranoHoras
       };
     }
   }
-  return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0 };
+  return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0, llegadaTardeHoras, salidaTempranoHoras };
 }
 function esDiaEspecial(fecha) {
   return esFeriado(fecha) || new Date(`${fecha}T00:00:00`).getDay() === 0;
@@ -154,14 +173,20 @@ function horasJornadaEsperada(fecha) {
 // ---------------- Saldo del banco de horas (para avisar deudas) ----------------
 function gananciaBanco(r) {
   if (r.tipo === "normal") {
-    if (esTemporada(r.fecha)) return 0;
+    const horarioDia = horarioEsperado(r.fecha);
+    if (!horarioDia && r.modoDiaEspecial !== "banco") return 0;
+    if (horarioDia && (esTemporada(r.fecha) || esGuardadaComoExtraPagada(r))) return 0;
     const calculo = calculoJornadaReal(r);
     const recalculadas = round2(calculo.horasAcumuladasEntrada + calculo.horasAcumuladasSalidas);
     if (recalculadas > 0) return recalculadas;
+    if (esGuardadaComoExtraPagada(r)) return 0;
+    return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+  }
+  if (r.modoDiaEspecial === "banco") {
     return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
   }
   if (esTemporada(r.fecha)) return 0;
-  return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
+  return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
 }
 function deduccionBanco(r) {
   if (r.coberturaTardanza === "acumulado") {

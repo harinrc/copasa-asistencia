@@ -112,23 +112,31 @@ function esTemporada(fecha) {
     (!t.fechaFin || fecha <= t.fechaFin)
   );
 }
+function esGuardadaComoExtraPagada(r) {
+  return (r.horasExtraPagadas || 0) > 0 &&
+    (r.horasAcumuladasEntrada || 0) === 0 &&
+    (r.horasAcumuladasSalidas || 0) === 0;
+}
 function gananciaBanco(r) {
   if (r.tipo === "normal") {
-    if (esTemporada(r.fecha)) return 0;
+    const especial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
     const entrada = toMinutos(r.horaEntrada);
     let salida = toMinutos(r.horaSalida);
-    if (entrada == null || salida == null) {
-      return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
-    }
-    const especial = feriados.some(f => f.fecha === r.fecha) || new Date(`${r.fecha}T00:00:00`).getDay() === 0;
     if (especial) {
       if (r.modoDiaEspecial === "banco") {
+        if (entrada == null || salida == null) {
+          return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+        }
         const dias = Number(r.diasDespuesSalida) || 0;
         salida += dias * 24 * 60;
         if (dias === 0 && salida < entrada) salida += 24 * 60;
         return round2(Math.max(0, salida - entrada) / 60);
       }
       return 0;
+    }
+    if (esTemporada(r.fecha) || esGuardadaComoExtraPagada(r)) return 0;
+    if (entrada == null || salida == null) {
+      return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
     }
     const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
     const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
@@ -144,7 +152,7 @@ function gananciaBanco(r) {
     return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
   }
   if (esTemporada(r.fecha)) return 0;
-  return (r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0);
+  return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
 }
 function deduccionBanco(r) {
   if (r.coberturaTardanza === "acumulado") {
