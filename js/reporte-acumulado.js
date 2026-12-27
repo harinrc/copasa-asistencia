@@ -114,6 +114,14 @@ function esTemporada(fecha) {
 }
 function gananciaBanco(r) {
   if (r.tipo === "normal") {
+    if (esTemporada(r.fecha)) return 0;
+    if (r.modoDiaEspecial === "banco") {
+      const guardadasEspecial = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+      if (guardadasEspecial > 0) return guardadasEspecial;
+    }
+    const guardadas = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+    if (guardadas > 0) return guardadas;
+
     const entrada = toMinutos(r.horaEntrada);
     const salida = toMinutos(r.horaSalida);
     if (entrada == null || salida == null) return 0;
@@ -133,13 +141,7 @@ function gananciaBanco(r) {
     const dias = Number(r.diasDespuesSalida) || 0;
     salida += dias * 24 * 60;
     if (dias === 0 && salida < entrada) salida += 24 * 60;
-    if (esTemporada(r.fecha)) return 0;
-    const recalculado = round2((Math.max(0, entradaEsperada - entrada) + Math.max(0, salida - salidaEsperada)) / 60);
-    if (recalculado === 0) {
-      const guardadas = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
-      if (guardadas > 0) return guardadas;
-    }
-    return recalculado;
+    return round2((Math.max(0, entradaEsperada - entrada) + Math.max(0, salida - salidaEsperada)) / 60);
   }
   if (r.modoDiaEspecial === "banco") {
     return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));

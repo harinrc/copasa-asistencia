@@ -154,6 +154,9 @@ function horasJornadaEsperada(fecha) {
 // ---------------- Saldo del banco de horas (para avisar deudas) ----------------
 function gananciaBanco(r) {
   if (r.tipo === "normal") {
+    if (esTemporada(r.fecha)) return 0;
+    const guardadas = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+    if (guardadas > 0) return guardadas;
     const calculo = calculoJornadaReal(r);
     return round2(calculo.horasAcumuladasEntrada + calculo.horasAcumuladasSalidas);
   }
