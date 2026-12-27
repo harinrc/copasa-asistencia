@@ -73,7 +73,7 @@ function listarFechas(desde, hasta) {
   let actual = new Date(`${desde}T00:00:00`);
   const fin = new Date(`${hasta}T00:00:00`);
   while (actual <= fin) {
-    fechas.push(actual.toISOString().slice(0, 10));
+    fechas.push(`${actual.getFullYear()}-${String(actual.getMonth() + 1).padStart(2, "0")}-${String(actual.getDate()).padStart(2, "0")}`);
     actual.setDate(actual.getDate() + 1);
   }
   return fechas;
@@ -194,14 +194,24 @@ function calcularSaldoBancoInicioPeriodo(emp, desde, hasta = null) {
   );
 }
 
-function renderGrid() {
-  const { desde, hasta } = getRangoFechas();
-  if (!desde || !hasta) return;
-  const fechas = listarFechas(desde, hasta);
-
+function renderGridCalculado() {
   const tabla = document.getElementById("grid-acumulado");
   const thead = tabla.querySelector("thead tr");
   const tbody = tabla.querySelector("tbody");
+  const { desde, hasta } = getRangoFechas();
+  if (!desde || !hasta) {
+    thead.innerHTML = "<th>N°</th><th>Empleado</th><th>Cargo</th>";
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;padding:1rem;">Seleccione las fechas “Desde” y “Hasta”.</td></tr>';
+    return;
+  }
+  let fechas;
+  try {
+    fechas = listarFechas(desde, hasta);
+  } catch (error) {
+    console.error("Error al construir el rango acumulado:", error);
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo construir el rango de fechas.</td></tr>';
+    return;
+  }
   const columnasResumen = ["Saldo al inicio", "Ganado periodo", "Gastado periodo", "Saldo al cierre", "Días disp.", "Neto periodo"];
 
   thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${columnasResumen.map(c => `<th>${c}</th>`).join("")}${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}`;
@@ -277,6 +287,21 @@ function renderGrid() {
       }).join("")}
       ${totalesDia.map(horas => `<td>${horas > 0 ? formatoHHMM(round2(horas)) : "—"}</td>`).join("")}
     </tr>`;
+}
+
+function renderGrid() {
+  try {
+    renderGridCalculado();
+  } catch (error) {
+    console.error("Error al renderizar reporte acumulado:", error);
+    const tabla = document.getElementById("grid-acumulado");
+    if (tabla) {
+      const thead = tabla.querySelector("thead tr");
+      const tbody = tabla.querySelector("tbody");
+      if (thead) thead.innerHTML = "<th>N°</th><th>Empleado</th><th>Cargo</th>";
+      if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo cargar el reporte. Actualice la aplicación e intente nuevamente.</td></tr>';
+    }
+  }
 }
 document.getElementById("buscar-acumulado").addEventListener("input", renderGrid);
 

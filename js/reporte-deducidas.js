@@ -68,7 +68,7 @@ function listarFechas(desde, hasta) {
   let actual = new Date(`${desde}T00:00:00`);
   const fin = new Date(`${hasta}T00:00:00`);
   while (actual <= fin) {
-    fechas.push(actual.toISOString().slice(0, 10));
+    fechas.push(`${actual.getFullYear()}-${String(actual.getMonth() + 1).padStart(2, "0")}-${String(actual.getDate()).padStart(2, "0")}`);
     actual.setDate(actual.getDate() + 1);
   }
   return fechas;
@@ -129,14 +129,24 @@ function celdaDeducida(reg) {
   }
 }
 
-function renderGrid() {
-  const { desde, hasta } = getRangoFechas();
-  if (!desde || !hasta) return;
-  const fechas = listarFechas(desde, hasta);
-
+function renderGridCalculado() {
   const tabla = document.getElementById("grid-deducidas");
   const thead = tabla.querySelector("thead tr");
   const tbody = tabla.querySelector("tbody");
+  const { desde, hasta } = getRangoFechas();
+  if (!desde || !hasta) {
+    thead.innerHTML = "<th>N°</th><th>Empleado</th><th>Cargo</th>";
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;padding:1rem;">Seleccione las fechas “Desde” y “Hasta”.</td></tr>';
+    return;
+  }
+  let fechas;
+  try {
+    fechas = listarFechas(desde, hasta);
+  } catch (error) {
+    console.error("Error al construir el rango deducido:", error);
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo construir el rango de fechas.</td></tr>';
+    return;
+  }
 
   thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}<th>Total periodo</th>`;
 
@@ -175,6 +185,21 @@ function renderGrid() {
       ${totalesDia.map(horas => `<td>${horas > 0 ? formatoHHMM(round2(horas)) : "—"}</td>`).join("")}
       <td>${formatoHHMM(totalGeneral)}</td>
     </tr>`;
+}
+
+function renderGrid() {
+  try {
+    renderGridCalculado();
+  } catch (error) {
+    console.error("Error al renderizar reporte deducido:", error);
+    const tabla = document.getElementById("grid-deducidas");
+    if (tabla) {
+      const thead = tabla.querySelector("thead tr");
+      const tbody = tabla.querySelector("tbody");
+      if (thead) thead.innerHTML = "<th>N°</th><th>Empleado</th><th>Cargo</th>";
+      if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo cargar el reporte. Actualice la aplicación e intente nuevamente.</td></tr>';
+    }
+  }
 }
 document.getElementById("buscar-deducidas-grid").addEventListener("input", renderGrid);
 
