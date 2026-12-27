@@ -118,6 +118,16 @@ function calculoJornadaReal(r) {
   if (esTemporada(r.fecha)) {
     return { horasAcumuladasEntrada: 0, horasAcumuladasSalidas: 0, horasExtraPagadas: round2(antes + despues) };
   }
+  if (round2(antes + despues) === 0) {
+    const guardadas = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+    if (guardadas > 0) {
+      return {
+        horasAcumuladasEntrada: round2(r.horasAcumuladasEntrada || 0),
+        horasAcumuladasSalidas: round2(r.horasAcumuladasSalidas || 0),
+        horasExtraPagadas: 0
+      };
+    }
+  }
   return { horasAcumuladasEntrada: antes, horasAcumuladasSalidas: despues, horasExtraPagadas: 0 };
 }
 function esDiaEspecial(fecha) {

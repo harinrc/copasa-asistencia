@@ -134,7 +134,12 @@ function gananciaBanco(r) {
     salida += dias * 24 * 60;
     if (dias === 0 && salida < entrada) salida += 24 * 60;
     if (esTemporada(r.fecha)) return 0;
-    return round2((Math.max(0, entradaEsperada - entrada) + Math.max(0, salida - salidaEsperada)) / 60);
+    const recalculado = round2((Math.max(0, entradaEsperada - entrada) + Math.max(0, salida - salidaEsperada)) / 60);
+    if (recalculado === 0) {
+      const guardadas = round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
+      if (guardadas > 0) return guardadas;
+    }
+    return recalculado;
   }
   if (r.modoDiaEspecial === "banco") {
     return round2((r.horasAcumuladasEntrada || 0) + (r.horasAcumuladasSalidas || 0));
