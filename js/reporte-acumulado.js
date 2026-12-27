@@ -228,13 +228,18 @@ function renderGridCalculado() {
     return;
   }
   const columnasResumen = ["Saldo al inicio", "Ganado periodo", "Gastado periodo", "Saldo al cierre", "Días disp.", "Neto periodo"];
+  const busqueda = document.getElementById("buscar-acumulado")?.value || "";
+  const empleadosFiltrados = empleados.filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda));
+  const registrosPeriodo = registros.filter(r => r?.fecha >= desde && r?.fecha <= hasta);
+  const estado = document.getElementById("estado-acumulado");
+  if (estado) {
+    estado.textContent = `${empleadosFiltrados.length} empleados activos · ${registrosPeriodo.length} registros en el rango · ${fechas.length} días incluidos.`;
+  }
 
   thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${columnasResumen.map(c => `<th>${c}</th>`).join("")}${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}`;
 
   tbody.innerHTML = "";
-  const busqueda = document.getElementById("buscar-acumulado")?.value || "";
-  empleados
-    .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
+  empleadosFiltrados
     .forEach((emp, indice) => {
     const propios = registros.filter(r => r?.employeeId === emp.id);
     if (!emp?.id) return;

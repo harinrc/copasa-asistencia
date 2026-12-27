@@ -152,13 +152,20 @@ function renderGridCalculado() {
     tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#b71c1c;padding:1rem;">No se pudo construir el rango de fechas.</td></tr>';
     return;
   }
+  const busqueda = document.getElementById("buscar-deducidas-grid")?.value || "";
+  const empleadosFiltrados = empleados.filter(emp =>
+    coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda)
+  );
+  const registrosPeriodo = registros.filter(r => r?.fecha >= desde && r?.fecha <= hasta);
+  const estado = document.getElementById("estado-deducidas");
+  if (estado) {
+    estado.textContent = `${empleadosFiltrados.length} empleados activos · ${registrosPeriodo.length} registros en el rango · ${fechas.length} días incluidos.`;
+  }
 
   thead.innerHTML = `<th>N°</th><th>Empleado</th><th>Cargo</th>${fechas.map(f => `<th>${etiquetaFecha(f)}</th>`).join("")}<th>Total periodo</th>`;
 
   tbody.innerHTML = "";
-  const busqueda = document.getElementById("buscar-deducidas-grid")?.value || "";
-  empleados
-    .filter(emp => coincideBusqueda(emp.nombre, busqueda) || coincideBusqueda(emp.cargo, busqueda))
+  empleadosFiltrados
     .forEach((emp, indice) => {
     const propios = registros.filter(r => r.employeeId === emp.id);
     const propiosPeriodo = propios.filter(r => r.fecha >= desde && r.fecha <= hasta);
