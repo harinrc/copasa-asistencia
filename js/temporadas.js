@@ -36,7 +36,8 @@ function render() {
     tr.innerHTML = `
       <td>${escapeHtml(t.nombre)}</td>
       <td>${t.fechaInicio}</td>
-      <td>${t.fechaFin}</td>
+      <td>${t.fechaFin || "Abierta"}</td>
+      <td>${t.fechaFin ? "Cerrada" : "Abierta"}</td>
       <td>${t.activa ? "Sí" : "No"}</td>
       <td class="admin-only">
         <button class="icon-btn edit" data-action="edit" data-id="${t.id}">✏️</button>
@@ -101,7 +102,8 @@ function abrirFormTemporada(t = null) {
   const html = `
     ${campo("f-nombre", "Nombre", "text", t?.nombre || "")}
     ${campo("f-inicio", "Desde", "date", t?.fechaInicio || "")}
-    ${campo("f-fin", "Hasta", "date", t?.fechaFin || "")}
+    ${campo("f-fin", "Hasta (opcional)", "date", t?.fechaFin || "")}
+    <p class="auth-hint" style="text-align:left;margin:0.35rem 0 0;">Deja “Hasta” vacío si el cierre aún no está confirmado. Puedes completar o modificar la fecha después.</p>
     <div class="modal-body-field">
       <label><input type="checkbox" id="f-activa" ${!t || t.activa ? "checked" : ""} /> Activa</label>
     </div>
@@ -113,7 +115,8 @@ function abrirFormTemporada(t = null) {
       fechaFin: document.getElementById("f-fin").value,
       activa: document.getElementById("f-activa").checked
     };
-    if (!data.nombre || !data.fechaInicio || !data.fechaFin) return alert("Nombre y fechas son obligatorios.");
+    if (!data.nombre || !data.fechaInicio) return alert("Nombre y fecha de inicio son obligatorios.");
+    if (data.fechaFin && data.fechaFin < data.fechaInicio) return alert("La fecha final no puede ser anterior a la fecha de inicio.");
     if (t) await updateDoc(doc(db, "temporadas", t.id), data);
     else await addDoc(collection(db, "temporadas"), data);
     cerrarModal();

@@ -79,7 +79,11 @@ function esFeriado(fecha) {
   return feriados.some(f => f.fecha === fecha);
 }
 function esTemporada(fecha) {
-  return temporadas.some(t => t.activa && fecha >= t.fechaInicio && fecha <= t.fechaFin);
+  return temporadas.some(t =>
+    t.activa &&
+    fecha >= t.fechaInicio &&
+    (!t.fechaFin || fecha <= t.fechaFin)
+  );
 }
 function esDiaEspecial(fecha) {
   return esFeriado(fecha) || new Date(`${fecha}T00:00:00`).getDay() === 0;
@@ -368,6 +372,7 @@ function renderRegistroDiario() {
         <td class="${reg.salidaTempranoHoras > 0 ? "celda-incidencia" : ""}">${reg.horaSalida || (esNormal ? "—" : "—")}</td>
         <td>${esNormal ? formatoHHMM(reg.llegadaTardeHoras || 0) : "—"}</td>
         <td>${esNormal ? formatoHHMM(reg.salidaTempranoHoras || 0) : "—"}</td>
+        <td>${formatoHHMM(reg.horasExtraPagadas || 0)}</td>
         <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasEntrada || 0)) : "—"}</td>
         <td>${esNormal ? formatoHHMM(esTemporada(reg.fecha) ? 0 : (reg.horasAcumuladasSalidas || 0)) : "—"}</td>
         <td>${formatoHHMM(totalDia)}</td>
@@ -389,11 +394,12 @@ function renderRegistroDiario() {
     if (!reg) return total;
     total.llegadaTarde += reg.llegadaTardeHoras || 0;
     total.salidaTemprano += reg.salidaTempranoHoras || 0;
+    total.extrasPagadas += reg.horasExtraPagadas || 0;
     total.entrada += reg.horasAcumuladasEntrada || 0;
     total.salida += reg.horasAcumuladasSalidas || 0;
     total.control += gananciaBanco(reg) - deduccionBanco(reg);
     return total;
-  }, { llegadaTarde: 0, salidaTemprano: 0, entrada: 0, salida: 0, control: 0 });
+  }, { llegadaTarde: 0, salidaTemprano: 0, extrasPagadas: 0, entrada: 0, salida: 0, control: 0 });
   const tabla = document.getElementById("tabla-registro-diario");
   const tfoot = tabla.querySelector("tfoot") || tabla.createTFoot();
   tfoot.innerHTML = `
@@ -401,6 +407,7 @@ function renderRegistroDiario() {
       <td></td><td></td><td><strong>TOTAL DEL DÍA</strong></td><td></td><td></td><td></td>
       <td>${formatoHHMM(round2(totalesDia.llegadaTarde))}</td>
       <td>${formatoHHMM(round2(totalesDia.salidaTemprano))}</td>
+      <td>${formatoHHMM(round2(totalesDia.extrasPagadas))}</td>
       <td>${formatoHHMM(round2(totalesDia.entrada))}</td>
       <td>${formatoHHMM(round2(totalesDia.salida))}</td>
       <td>${formatoHHMM(round2(totalesDia.control))}</td>

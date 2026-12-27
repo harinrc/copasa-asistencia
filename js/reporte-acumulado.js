@@ -69,7 +69,11 @@ function etiquetaFecha(fechaStr) {
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function esTemporada(fecha) {
-  return temporadas.some(t => t.activa && fecha >= t.fechaInicio && fecha <= t.fechaFin);
+  return temporadas.some(t =>
+    t.activa &&
+    fecha >= t.fechaInicio &&
+    (!t.fechaFin || fecha <= t.fechaFin)
+  );
 }
 function gananciaBanco(r) {
   if (esTemporada(r.fecha)) return 0;

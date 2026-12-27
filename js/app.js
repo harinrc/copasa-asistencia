@@ -326,7 +326,11 @@ document.getElementById("fecha-fin").addEventListener("change", () => { renderBa
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function esTemporada(fecha) {
-  return temporadas.some(t => t.activa && fecha >= t.fechaInicio && fecha <= t.fechaFin);
+  return temporadas.some(t =>
+    t.activa &&
+    fecha >= t.fechaInicio &&
+    (!t.fechaFin || fecha <= t.fechaFin)
+  );
 }
 function gananciaBanco(r) {
   const entrada = esTemporada(r.fecha) ? 0 : (r.horasAcumuladasEntrada || 0);
@@ -335,11 +339,14 @@ function gananciaBanco(r) {
 }
 
 function horasExtraPagadasReal(r) {
-  if (r.tipo !== "normal" || !esTemporada(r.fecha) || !r.horaEntrada || !r.horaSalida) {
+  if (r.tipo !== "normal") {
     return r.horasExtraPagadas || 0;
   }
   const horarioDia = horarioEsperado(r.fecha);
-  if (!horarioDia) return r.horasExtraPagadas || 0;
+  if (!horarioDia) {
+    return r.modoDiaEspecial === "banco" ? 0 : (r.horasExtraPagadas || 0);
+  }
+  if (!esTemporada(r.fecha) || !r.horaEntrada || !r.horaSalida) return 0;
   const entrada = parseHHMM(r.horaEntrada);
   const salida = parseHHMM(r.horaSalida);
   const entradaEsperada = parseHHMM(horarioDia.entrada);
@@ -708,7 +715,9 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     const columnaEntrada = `${letraColumnaExcel(5 + indiceFecha * 3)}${filaExcel}`;
     const columnaSalida = `${letraColumnaExcel(6 + indiceFecha * 3)}${filaExcel}`;
     const enTemporada = temporadas.some(temporada => (
-      temporada.activa && fecha >= temporada.fechaInicio && fecha <= temporada.fechaFin
+      temporada.activa &&
+      fecha >= temporada.fechaInicio &&
+      (!temporada.fechaFin || fecha <= temporada.fechaFin)
     ));
     if (enTemporada) return null;
 
@@ -823,7 +832,6 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     fechasPeriodo.forEach((fecha, indiceFecha) => {
       const columnas = columnasPorFecha[indiceFecha];
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === fecha);
-      const enTemporada = esTemporada(fecha);
       if (!reg || reg.tipo !== "normal") {
         fila[columnas.entrada] = "";
         fila[columnas.salida] = "";
@@ -839,7 +847,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       fila[columnas.entrada] = horaExcel(reg.horaEntrada);
       fila[columnas.salida] = horaExcel(reg.horaSalida);
 
-      const horasExtra = enTemporada ? horasExtraPagadasReal(reg) : 0;
+      const horasExtra = horasExtraPagadasReal(reg);
       fila[columnas.extras] = horasExtra > 0 ? horasExtra : "";
       fila[`_${columnas.entrada}LlegadaTarde`] = (reg.llegadaTardeHoras || 0) > 0;
       fila[`_${columnas.salida}SalidaTemprano`] = (reg.salidaTempranoHoras || 0) > 0;
@@ -849,7 +857,9 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     fila["Total horas extra"] = totalHorasExtra;
     return fila;
   });
-  const hayTemporadaEnPeriodo = fechasPeriodo.some(fecha => esTemporada(fecha));
+  const hayExtrasPagadasEnPeriodo = enPeriodo.some(reg =>
+    reg.tipo === "normal" && horasExtraPagadasReal(reg) > 0
+  );
 
   // Igual que las páginas "Acumuladas"/"Deducidas": una fila por colaborador
   // y una columna por cada día del periodo, mostrando cuánto se ganó o
@@ -1125,7 +1135,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         colorPestana: "FF8F101F"
       }
     ];
-    if (hayTemporadaEnPeriodo) {
+    if (hayExtrasPagadasEnPeriodo) {
       hojasExportadas.push({
         tipo: "horas-extras-periodo",
         nombre: "Reporte de horas extras",

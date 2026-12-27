@@ -709,7 +709,8 @@ body > #btn-instalar-app {
   .table-scroll #tabla-registro-diario td:nth-child(8),
   .table-scroll #tabla-registro-diario td:nth-child(9),
   .table-scroll #tabla-registro-diario td:nth-child(10),
-  .table-scroll #tabla-registro-diario td:nth-child(11) {
+  .table-scroll #tabla-registro-diario td:nth-child(11),
+  .table-scroll #tabla-registro-diario td:nth-child(12) {
     text-align: center;
     white-space: nowrap;
   }
@@ -724,25 +725,27 @@ body > #btn-instalar-app {
   .table-scroll #tabla-registro-diario th:nth-child(9),
   .table-scroll #tabla-registro-diario td:nth-child(9),
   .table-scroll #tabla-registro-diario th:nth-child(10),
-  .table-scroll #tabla-registro-diario td:nth-child(10) { width: 7%; }
-  .table-scroll #tabla-registro-diario td:nth-child(11) {
+  .table-scroll #tabla-registro-diario td:nth-child(10),
+  .table-scroll #tabla-registro-diario th:nth-child(11),
+  .table-scroll #tabla-registro-diario td:nth-child(11) { width: 7%; }
+  .table-scroll #tabla-registro-diario td:nth-child(12) {
     width: 6%;
     font-weight: 600;
   }
-  .table-scroll #tabla-registro-diario th:nth-child(11) { width: 6%; }
-  .table-scroll #tabla-registro-diario th:nth-child(12),
-  .table-scroll #tabla-registro-diario td:nth-child(12) {
+  .table-scroll #tabla-registro-diario th:nth-child(12) { width: 6%; }
+  .table-scroll #tabla-registro-diario th:nth-child(13),
+  .table-scroll #tabla-registro-diario td:nth-child(13) {
     width: 7%;
     text-align: center;
     white-space: nowrap;
   }
-  .table-scroll #tabla-registro-diario th:nth-child(13),
-  .table-scroll #tabla-registro-diario td:nth-child(13) {
+  .table-scroll #tabla-registro-diario th:nth-child(14),
+  .table-scroll #tabla-registro-diario td:nth-child(14) {
     width: 10%;
     word-break: break-word;
   }
-  .table-scroll #tabla-registro-diario th:nth-child(14),
-  .table-scroll #tabla-registro-diario td:nth-child(14) {
+  .table-scroll #tabla-registro-diario th:nth-child(15),
+  .table-scroll #tabla-registro-diario td:nth-child(15) {
     width: 7%;
     text-align: center;
     white-space: nowrap;
