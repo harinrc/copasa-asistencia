@@ -25,15 +25,10 @@ export function formulaSumaDuraciones(rango) {
 }
 
 export function etiquetasFechasExcel(fechas) {
-  const etiquetasBase = fechas.map((fecha) => {
+  return fechas.map((fecha) => {
     const [anio, mes, dia] = fecha.split("-").map(Number);
-    return { anio, base: `${dia}-${MESES_CORTOS[mes - 1]}` };
+    return `${String(dia).padStart(2, "0")}-${String(mes).padStart(2, "0")}-${anio}`;
   });
-  const frecuencias = new Map();
-  etiquetasBase.forEach(({ base }) => frecuencias.set(base, (frecuencias.get(base) || 0) + 1));
-  return etiquetasBase.map(({ anio, base }) => (
-    frecuencias.get(base) > 1 ? `${base}-${anio}` : base
-  ));
 }
 
 function normalizarValorExcel(valor, formato, omitirCero = false) {
@@ -474,7 +469,7 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
   ws.getCell(2, 1).font = { bold: true, color: { argb: "FF7A1722" } };
   ws.getCell(2, 1).alignment = { vertical: "middle", horizontal: "left" };
   ws.mergeCells(3, 1, 3, 4);
-  ws.getCell(3, 1).value = "Las horas acumuladas se pueden ajustar manualmente; los totales por colaborador y por día se recalculan con fórmulas.";
+  ws.getCell(3, 1).value = "Comercializadora Panamericana S. A. (COPASA).";
   ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: "FF555555" } };
   ws.getCell(3, 1).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
   ws.getRow(2).height = 20;
@@ -692,7 +687,7 @@ function escribirHojaResumenPeriodo(wb, hoja) {
   ws.getCell(2, 1).font = { bold: true, size: 11, color: { argb: "FF7A1722" } };
   ws.getCell(2, 1).alignment = { horizontal: "center", vertical: "middle" };
   ws.mergeCells(3, 1, 3, columnas.length);
-  ws.getCell(3, 1).value = "Los totales se recalculan con fórmulas. Puedes ajustar las horas en las hojas de asistencia y deducciones. Los avisos se conservan completos en cada celda; selecciónala para leer el detalle.";
+  ws.getCell(3, 1).value = "Comercializadora Panamericana S. A. (COPASA).";
   ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: "FF555555" } };
   ws.getCell(3, 1).alignment = { horizontal: "left", vertical: "middle", wrapText: true };
   ws.getRow(2).height = 20;
@@ -878,7 +873,7 @@ function escribirHojaHorasExtrasPeriodo(wb, hoja) {
   ws.getCell(2, 1).font = { bold: true, color: { argb: "FF7A1722" } };
   ws.getCell(2, 1).alignment = { vertical: "middle", horizontal: "left" };
   ws.mergeCells(3, 1, 3, ultimaColumna);
-  ws.getCell(3, 1).value = "Solo se muestran las horas extra pagadas en temporada. Los días especiales y las deducciones quedan fuera de esta hoja.";
+  ws.getCell(3, 1).value = "Comercializadora Panamericana S. A. (COPASA).";
   ws.getCell(3, 1).font = { italic: true, size: 9, color: { argb: "FF555555" } };
   ws.getCell(3, 1).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
 
@@ -1019,7 +1014,8 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
   }
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "COPASA";
+  wb.creator = "Comercializadora Panamericana S. A. (COPASA)";
+  wb.lastModifiedBy = "Comercializadora Panamericana S. A. (COPASA)";
   wb.created = new Date();
   // El sistema 1904 permite mostrar saldos de duración negativos en Excel.
   wb.properties.date1904 = true;

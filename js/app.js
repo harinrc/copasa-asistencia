@@ -6,7 +6,7 @@ import {
   collection, doc, addDoc, updateDoc, deleteDoc, setDoc, getDoc,
   getDocs, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, parseHHMM, formatoDiasHoras, fechaLocalHoy, formatoHora12, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, parseHHMM, formatoDiasHoras, fechaLocalHoy, formatoHora12, formatoFechaDMY, ordenarEmpleados, coincideBusqueda } from "./formato.js";
 import {
   exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
 } from "./excel-export.js";
@@ -1204,7 +1204,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     };
   });
 
-  const nombreArchivo = `Reporte_Asistencia_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`;
+  const nombreArchivo = `Reporte_Asistencia_${desde ? formatoFechaDMY(desde) : "inicio"}_a_${hasta ? formatoFechaDMY(hasta) : "hoy"}.xlsx`;
   const textoOriginal = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Generando...";
@@ -1213,8 +1213,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       {
         tipo: "asistencia-periodo",
         nombre: "Asistencia por periodo",
-        titulo: `REPORTE DE ASISTENCIA DEL ${desde} AL ${hasta}.`,
-        periodo: `Período: ${desde} al ${hasta}`,
+        titulo: `REPORTE DE ASISTENCIA DEL ${formatoFechaDMY(desde)} AL ${formatoFechaDMY(hasta)}.`,
+        periodo: `Período: ${formatoFechaDMY(desde)} al ${formatoFechaDMY(hasta)}`,
         fechas: columnasPorFecha,
         filas: filasAsistencia,
         colorPestana: "FF8F101F"
@@ -1224,8 +1224,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       hojasExportadas.push({
         tipo: "horas-extras-periodo",
         nombre: "Reporte de horas extras",
-        titulo: `REPORTE DE HORAS EXTRAS DEL ${desde} AL ${hasta}.`,
-        periodo: `Período: ${desde} al ${hasta}`,
+        titulo: `REPORTE DE HORAS EXTRAS DEL ${formatoFechaDMY(desde)} AL ${formatoFechaDMY(hasta)}.`,
+        periodo: `Período: ${formatoFechaDMY(desde)} al ${formatoFechaDMY(hasta)}`,
         fechas: columnasPorFecha,
         filas: filasHorasExtras,
         colorPestana: "FFD62839"
@@ -1234,7 +1234,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     hojasExportadas.push(
       {
         nombre: "Reporte de horas acumuladas",
-        titulo: `REPORTE DE HORAS ACUMULADAS DEL ${desde} AL ${hasta}.`,
+        titulo: `REPORTE DE HORAS ACUMULADAS DEL ${formatoFechaDMY(desde)} AL ${formatoFechaDMY(hasta)}.`,
         filas: filasBanco,
         columnas: [
           "N°", "Empleado", "Cargo", "Saldo inicial", "Ganado en periodo",
@@ -1256,7 +1256,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       },
       {
         nombre: "Reporte de horas deducidas",
-        titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`,
+        titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${formatoFechaDMY(desde)} AL ${formatoFechaDMY(hasta)}.`,
         filas: filasDeducidas,
         columnas: ["N°", "Empleado", "Cargo", ...etiquetasFechasPeriodo, "Total periodo"],
         formatos: {
@@ -1271,7 +1271,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         tipo: "resumen-periodo",
         nombre: "Resumen del periodo",
         titulo: "RESUMEN GENERAL DEL PERIODO",
-        periodo: `Período: ${desde} al ${hasta}`,
+        periodo: `Período: ${formatoFechaDMY(desde)} al ${formatoFechaDMY(hasta)}`,
         filas: filasResumenPeriodo,
         colorPestana: "FF8F101F"
       }

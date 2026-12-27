@@ -4,7 +4,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import {
   collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, formatoFechaDMY, ordenarEmpleados, coincideBusqueda } from "./formato.js";
 import {
   exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
 } from "./excel-export.js";
@@ -250,7 +250,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     await exportarExcelBonito(
       [{
         nombre: "Control de horas - Deducido",
-        titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${desde} AL ${hasta}.`,
+        titulo: `REPORTE DE HORAS DEDUCIDAS DEL ${formatoFechaDMY(desde)} AL ${formatoFechaDMY(hasta)}.`,
         filas,
         columnas: [
           "N°", "Empleado", "Cargo",
@@ -264,7 +264,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         },
         totalFila
       }],
-      `Reporte_Control_Horas_Deducido_${desde}_a_${hasta}.xlsx`
+      `Reporte_Control_Horas_Deducido_${formatoFechaDMY(desde)}_a_${formatoFechaDMY(hasta)}.xlsx`
     );
   } finally {
     btn.disabled = false;

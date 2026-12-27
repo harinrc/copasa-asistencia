@@ -9,6 +9,13 @@ export function fechaLocalHoy() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+export function formatoFechaDMY(fechaIso) {
+  if (!fechaIso) return "";
+  const [anio, mes, dia] = String(fechaIso).split("-");
+  if (!anio || !mes || !dia) return String(fechaIso);
+  return `${dia.padStart(2, "0")}-${mes.padStart(2, "0")}-${anio}`;
+}
+
 // Decimal (ej. 1.33) -> "HH:MM" (ej. "01:20"). Admite negativos ("-01:20").
 export function formatoHHMM(decimalHoras) {
   const horas = Number(decimalHoras) || 0;

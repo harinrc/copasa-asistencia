@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Guía de uso · Comercializadora Panamericana S. A. (COPASA)</title>
+<link rel="icon" href="img/logo.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#d62839" />
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="img/logo.png" alt="COPASA" />
+      <div>
+        <h1>COPASA · Bodega</h1>
+        <span>Control de Asistencia y Control de Horas</span>
+      </div>
+    </div>
+    <nav class="topbar-nav">
+      <a href="dashboard.html">Empleados</a>
+      <a href="registro-diario.html">Registro diario</a>
+      <a href="configuracion.html">Horario</a>
+      <a href="temporadas.html">Temporadas</a>
+      <a href="feriados.html">Feriados</a>
+      <a href="reporte-acumulado.html">Acumuladas</a>
+      <a href="reporte-deducidas.html">Deducidas</a>
+      <a href="reporte-salario.html">Ded. Salario</a>
+      <a href="vacaciones.html">Vacaciones</a>
+      <a href="guia.html" class="active">Guía de uso</a>
+    </nav>
+  </header>
+  <main class="container">
+    <section class="card">
+      <div class="card-header"><h2>Guía de uso del sistema</h2></div>
+      <p>Comercializadora Panamericana S. A. (COPASA). Esta guía describe el flujo operativo recomendado.</p>
+    </section>
+
+    <section class="card">
+      <h2>1. Configurar el horario</h2>
+      <ol>
+        <li>Abra <strong>Horario</strong>.</li>
+        <li>Confirme entrada y salida de lunes a viernes.</li>
+        <li>Confirme entrada y salida del sábado.</li>
+        <li>Guarde los cambios.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>2. Registrar empleados</h2>
+      <ol>
+        <li>Abra <strong>Empleados</strong>.</li>
+        <li>Agregue el nombre, cargo y saldo inicial.</li>
+        <li>Seleccione la fecha desde la cual empezará a contar el saldo inicial.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>3. Registrar la asistencia diaria</h2>
+      <ol>
+        <li>Abra <strong>Registro diario</strong>.</li>
+        <li>Seleccione la fecha.</li>
+        <li>Use el botón rápido para aplicar el horario estándar a todos.</li>
+        <li>Use el lápiz para corregir tardanzas, salidas, subsidios, permisos, faltas o vacaciones.</li>
+        <li>Para una salida al día siguiente, seleccione cuántos días después ocurre la salida y confirme.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>4. Distinguir acumuladas y horas extra</h2>
+      <ol>
+        <li>Fuera de temporada, el tiempo adicional antes o después del horario se acumula al banco.</li>
+        <li>Dentro de temporada, el tiempo adicional se registra como hora extra pagada.</li>
+        <li>El inicio y cierre de una temporada pueden editarse. El cierre puede quedar abierto hasta confirmarse.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>5. Feriados y domingos</h2>
+      <ol>
+        <li>Registre el empleado como día normal si trabajó.</li>
+        <li>Seleccione <strong>Pago de horas extra</strong> para pagar todo el turno.</li>
+        <li>Seleccione <strong>Horas acumuladas</strong> si el turno se llevará al banco.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>6. Deducciones y vacaciones</h2>
+      <ol>
+        <li>Llegada tarde o salida temprano: use la opción de salario, banco o vacaciones.</li>
+        <li>Una constancia médica no genera deducción.</li>
+        <li>Revise las hojas <strong>Deducidas</strong>, <strong>Ded. Salario</strong> y <strong>Vacaciones</strong>.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>7. Exportar a Excel</h2>
+      <ol>
+        <li>Seleccione “Desde” y “Hasta”.</li>
+        <li>Presione <strong>Exportar a Excel</strong>.</li>
+        <li>Verifique Asistencia, Horas extra, Acumuladas, Deducidas y Resumen.</li>
+        <li>Las fechas se presentan como día-mes-año.</li>
+      </ol>
+      <p class="auth-hint">Los cálculos principales deben corregirse en el sistema y luego volver a exportar el Excel.</p>
+    </section>
+  </main>
+  <script src="js/pwa.js"></script>
+</body>
+</html>

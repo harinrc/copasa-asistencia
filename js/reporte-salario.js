@@ -5,7 +5,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import {
   collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, formatoFechaDMY, ordenarEmpleados, coincideBusqueda } from "./formato.js";
 import { exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones } from "./excel-export.js";
 
 let empleados = [];
@@ -127,7 +127,7 @@ function render() {
       <td>${indice + 1}</td>
       <td>${escapeHtml(nombre)}</td>
       <td>${escapeHtml(cargo)}</td>
-      <td>${r.fecha}</td>
+      <td>${formatoFechaDMY(r.fecha)}</td>
       <td>${motivo(r)}</td>
       <td>${textoDeduccion}</td>
       <td>${escapeHtml(r.observaciones || "")}</td>`;
@@ -156,7 +156,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       "N°": indice + 1,
       "Empleado": emp ? emp.nombre : r.employeeNombre || "",
       "Cargo": emp?.cargo || "",
-      "Fecha": r.fecha,
+      "Fecha": formatoFechaDMY(r.fecha),
       "Motivo": motivo(r),
       "Horas deducidas": {
         formula: `H${filaExcel}`,
@@ -187,7 +187,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
     await exportarExcelBonito(
       [{
         nombre: "Deducido a salario",
-        titulo: `DEDUCIDO A CUENTA DE SALARIO DEL ${desde || "inicio"} AL ${hasta || "hoy"}.`,
+        titulo: `DEDUCIDO A CUENTA DE SALARIO DEL ${desde ? formatoFechaDMY(desde) : "inicio"} AL ${hasta ? formatoFechaDMY(hasta) : "hoy"}.`,
         filas,
         columnas: ["N°", "Empleado", "Cargo", "Fecha", "Motivo", "Horas deducidas", "Observaciones", "_HorasDecimal"],
         columnasOcultas: ["_HorasDecimal"],
@@ -197,7 +197,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         },
         totalFila
       }],
-      `Deducido_Salario_${desde || "inicio"}_a_${hasta || "hoy"}.xlsx`
+      `Deducido_Salario_${desde ? formatoFechaDMY(desde) : "inicio"}_a_${hasta ? formatoFechaDMY(hasta) : "hoy"}.xlsx`
     );
   } finally {
     btn.disabled = false;
