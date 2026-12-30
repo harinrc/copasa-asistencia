@@ -21,7 +21,8 @@ let horario = { entrada: "08:00", salida: "17:00", entradaSabado: "08:00", salid
 
 const ETIQUETAS_TIPO = {
   normal: "Normal", subsidio: "Subsidio (INSS)", a_cuenta_acumulado: "A cuenta de horas acumuladas",
-  falta: "A cuenta de salario", permiso: "Permiso autorizado (clínico, emergencia, familiar u otro)", vacaciones: "Vacaciones"
+  falta: "A cuenta de salario", permiso: "Permiso autorizado (clínico, emergencia, familiar u otro)", vacaciones: "Vacaciones",
+  sucursal_fosforera: "Laborando en Sucursal Fosforera"
 };
 
 const MESES_LARGOS = [
@@ -35,7 +36,8 @@ const COLOR_TIPO_ESPECIAL = {
   a_cuenta_acumulado: "FF00B0F0", // celeste
   falta: "FFFF0000",               // rojo
   permiso: "FF70AD47",             // verde oscuro
-  vacaciones: "FFFFFF00"           // amarillo
+  vacaciones: "FFFFFF00",          // amarillo
+  sucursal_fosforera: "FFF4B084"   // naranja suave (sin deducción)
 };
 
 const COLUMNAS_REGISTRO_DIARIO = [
@@ -634,6 +636,32 @@ function renderDeducidas() {
 document.getElementById("buscar-deducidas").addEventListener("input", renderDeducidas);
 document.getElementById("buscar-vacaciones-horas").addEventListener("input", renderDeducidas);
 
+function textoCoberturaIncidencia(reg) {
+  if (reg?.constanciaMedica || reg?.coberturaTardanza === "constancia") {
+    return "Sin deducción (constancia médica/clínica)";
+  }
+  switch (reg?.coberturaTardanza) {
+    case "acumulado":
+      return "Se deduce del control de horas acumuladas";
+    case "vacaciones":
+      return "Se deduce de vacaciones";
+    case "salario":
+    default:
+      return "Se deduce del salario";
+  }
+}
+
+function notaIncidenciaExcel(tipo, horasFaltantes, reg) {
+  if (!(horasFaltantes > 0)) return "";
+  const etiqueta = tipo === "llegada" ? "Llegada tarde" : "Salida temprano";
+  const lineas = [
+    `${etiqueta}: ${formatoHHMM(horasFaltantes)} (${formatoDiasHoras(horasFaltantes)})`,
+    textoCoberturaIncidencia(reg)
+  ];
+  if (reg?.observaciones) lineas.push(`Obs.: ${reg.observaciones}`);
+  return lineas.join("\n");
+}
+
 function formatoVacaciones(horas, tipo = "") {
   return formatoDiasHoras(tipo === "vacaciones" ? 8 : (horas || 0));
 }
@@ -733,6 +761,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           "Observaciones": reg.observaciones || "",
           _llegadaTarde: calculoReal.llegadaTardeHoras > 0,
           _salidaTemprano: calculoReal.salidaTempranoHoras > 0,
+          _notaLlegadaTarde: notaIncidenciaExcel("llegada", calculoReal.llegadaTardeHoras, reg),
+          _notaSalidaTemprano: notaIncidenciaExcel("salida", calculoReal.salidaTempranoHoras, reg),
           _diasDespuesSalida: Number(reg.diasDespuesSalida) || 0
         };
       }
@@ -867,6 +897,8 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       _especiales: {},
       _llegadaTardePorFecha: {},
       _salidaTempranoPorFecha: {},
+      _notaLlegadaTardePorFecha: {},
+      _notaSalidaTempranoPorFecha: {},
       _cruceSalidaPorFecha: {}
     };
     const avisos = [];
@@ -892,6 +924,12 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
         const calculoReal = calculoJornadaReal(reg);
         fila._llegadaTardePorFecha[indiceFecha] = calculoReal.llegadaTardeHoras > 0;
         fila._salidaTempranoPorFecha[indiceFecha] = calculoReal.salidaTempranoHoras > 0;
+        if (calculoReal.llegadaTardeHoras > 0) {
+          fila._notaLlegadaTardePorFecha[indiceFecha] = notaIncidenciaExcel("llegada", calculoReal.llegadaTardeHoras, reg);
+        }
+        if (calculoReal.salidaTempranoHoras > 0) {
+          fila._notaSalidaTempranoPorFecha[indiceFecha] = notaIncidenciaExcel("salida", calculoReal.salidaTempranoHoras, reg);
+        }
         const entradaDecimal = parseHHMM(reg.horaEntrada);
         const salidaDecimal = parseHHMM(reg.horaSalida);
         fila._cruceSalidaPorFecha[indiceFecha] = Number(reg.diasDespuesSalida) ||
@@ -972,6 +1010,12 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const calculoReal = calculoJornadaReal(reg);
       fila[`_${columnas.entrada}LlegadaTarde`] = calculoReal.llegadaTardeHoras > 0;
       fila[`_${columnas.salida}SalidaTemprano`] = calculoReal.salidaTempranoHoras > 0;
+      if (calculoReal.llegadaTardeHoras > 0) {
+        fila[`_${columnas.entrada}NotaLlegadaTarde`] = notaIncidenciaExcel("llegada", calculoReal.llegadaTardeHoras, reg);
+      }
+      if (calculoReal.salidaTempranoHoras > 0) {
+        fila[`_${columnas.salida}NotaSalidaTemprano`] = notaIncidenciaExcel("salida", calculoReal.salidaTempranoHoras, reg);
+      }
       const entradaDecimal = parseHHMM(reg.horaEntrada);
       const salidaDecimal = parseHHMM(reg.horaSalida);
       fila[`_${columnas.salida}CruceDias`] = Number(reg.diasDespuesSalida) ||
@@ -996,6 +1040,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       case "falta": return "FALTA";
       case "permiso": return "PERMISO AUTORIZADO";
       case "vacaciones": return "VAC";
+      case "sucursal_fosforera": return "SUC. FOSFORERA";
       case "a_cuenta_acumulado": return "—";
       default: {
         const g = gananciaBanco(reg);
@@ -1010,6 +1055,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       case "falta": return "FALTA";
       case "permiso": return "PERMISO AUTORIZADO";
       case "vacaciones": return "VAC";
+      case "sucursal_fosforera": return "SUC. FOSFORERA";
       default: {
         const horas = deduccionBanco(reg);
         if (horas > 0) {
@@ -1074,7 +1120,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === f);
       if (!reg || (emp.saldoInicialFecha && f < emp.saldoInicialFecha)) {
         fila[etiqueta] = "";
-      } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
+      } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado", "sucursal_fosforera"].includes(reg.tipo)) {
         fila[etiqueta] = celdaAcumuladoTexto(reg);
       } else {
         const indiceAsistencia = empleadosActivos.findIndex(empleado => empleado.id === emp.id);
@@ -1100,7 +1146,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const reg = registros.find(r => r.employeeId === emp.id && r.fecha === f);
       if (!reg || (emp.saldoInicialFecha && f < emp.saldoInicialFecha)) {
         fila[etiqueta] = "";
-      } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
+      } else if (["subsidio", "falta", "permiso", "vacaciones", "sucursal_fosforera"].includes(reg.tipo)) {
         fila[etiqueta] = celdaDeducidaTexto(reg);
       } else {
         fila[etiqueta] = deduccionBanco(reg);

@@ -19,7 +19,8 @@ let horario = { entrada: "08:00", salida: "17:00", entradaSabado: "08:00", salid
 
 const ETIQUETAS_TIPO = {
   normal: "Normal", subsidio: "Subsidio (INSS)", a_cuenta_acumulado: "A cuenta de horas acumuladas",
-  falta: "A cuenta de salario", permiso: "Permiso autorizado (clínico, emergencia, familiar u otro)", vacaciones: "Vacaciones"
+  falta: "A cuenta de salario", permiso: "Permiso autorizado (clínico, emergencia, familiar u otro)", vacaciones: "Vacaciones",
+  sucursal_fosforera: "Laborando en Sucursal Fosforera"
 };
 
 // ---------------- Auth guard ----------------
@@ -676,6 +677,7 @@ function abrirFormRegistro(emp, fecha, reg = null) {
         <option value="falta" ${tipoActual === "falta" ? "selected" : ""}>A cuenta de salario</option>
         <option value="permiso" ${tipoActual === "permiso" ? "selected" : ""}>Permiso autorizado (clínico, emergencia, familiar u otro)</option>
         <option value="vacaciones" ${tipoActual === "vacaciones" ? "selected" : ""}>Vacaciones</option>
+        <option value="sucursal_fosforera" ${tipoActual === "sucursal_fosforera" ? "selected" : ""}>Laborando en Sucursal Fosforera (no descuenta nada)</option>
       </select>
     </div>
     <div id="campos-normal" ${(tipoActual !== "normal" && tipoActual !== "subsidio") ? "hidden" : ""}>

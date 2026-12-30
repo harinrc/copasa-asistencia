@@ -181,6 +181,7 @@ function celdaAcumulado(reg) {
     case "falta": return { texto: "FALTA", clase: "celda-especial" };
     case "permiso": return { texto: "PERMISO AUTORIZADO", clase: "celda-especial" };
     case "vacaciones": return { texto: "VAC", clase: "celda-especial" };
+    case "sucursal_fosforera": return { texto: "SUC. FOSFORERA", clase: "celda-especial" };
     case "a_cuenta_acumulado": return { texto: "—", clase: "celda-vacia" };
     default: {
       const g = gananciaBanco(reg);
@@ -407,7 +408,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const reg = propios.find(r => r.fecha === f);
       if (!reg || (emp.saldoInicialFecha && f < emp.saldoInicialFecha)) {
         fila[etiqueta] = "";
-      } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado"].includes(reg.tipo)) {
+      } else if (["subsidio", "falta", "permiso", "vacaciones", "a_cuenta_acumulado", "sucursal_fosforera"].includes(reg.tipo)) {
         fila[etiqueta] = celdaAcumulado(reg).texto;
       } else {
         fila[etiqueta] = gananciaBanco(reg);

@@ -244,12 +244,14 @@ function escribirFilaDiaria(ws, datos, numero, plantillaFila) {
       const celdaEntrada = filaExcel.getCell(3);
       celdaEntrada.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFB71C1C" } };
       celdaEntrada.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+      if (datos._notaLlegadaTarde) celdaEntrada.note = datos._notaLlegadaTarde;
     }
     // Si salió temprano, pintar la celda de Salida (columna 4) en rojo
     if (datos._salidaTemprano) {
       const celdaSalida = filaExcel.getCell(4);
       celdaSalida.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFB71C1C" } };
       celdaSalida.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+      if (datos._notaSalidaTemprano) celdaSalida.note = datos._notaSalidaTemprano;
     }
   }
 }
@@ -583,8 +585,11 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
       });
 
       if (datos._llegadaTardePorFecha?.[indiceFecha]) {
-        fila.getCell(primeraColumna).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
-        fila.getCell(primeraColumna).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const celdaEntrada = fila.getCell(primeraColumna);
+        celdaEntrada.font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
+        celdaEntrada.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const notaEntrada = datos._notaLlegadaTardePorFecha?.[indiceFecha];
+        if (notaEntrada) celdaEntrada.note = notaEntrada;
       }
       const diasCruce = Number(datos._cruceSalidaPorFecha?.[indiceFecha]) || 0;
       if (diasCruce > 0) {
@@ -594,8 +599,11 @@ function escribirHojaAsistenciaPeriodo(wb, hoja) {
           : `Salida ${diasCruce} días después del día de entrada.`;
       }
       if (datos._salidaTempranoPorFecha?.[indiceFecha] && diasCruce === 0) {
-        fila.getCell(primeraColumna + 1).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
-        fila.getCell(primeraColumna + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const celdaSalida = fila.getCell(primeraColumna + 1);
+        celdaSalida.font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
+        celdaSalida.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const notaSalida = datos._notaSalidaTempranoPorFecha?.[indiceFecha];
+        if (notaSalida) celdaSalida.note = notaSalida;
       }
 
       const colorEspecial = datos._especiales?.[indiceFecha];
@@ -951,8 +959,11 @@ function escribirHojaHorasExtrasPeriodo(wb, hoja) {
       });
 
       if (datos[`_${fecha.entrada}LlegadaTarde`] && datos[fecha.entrada] !== "") {
-        fila.getCell(primeraColumna).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
-        fila.getCell(primeraColumna).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const celdaEntrada = fila.getCell(primeraColumna);
+        celdaEntrada.font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
+        celdaEntrada.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const notaEntrada = datos[`_${fecha.entrada}NotaLlegadaTarde`];
+        if (notaEntrada) celdaEntrada.note = notaEntrada;
       }
       const diasCruce = Number(datos[`_${fecha.salida}CruceDias`] || 0);
       if (diasCruce > 0) {
@@ -962,8 +973,11 @@ function escribirHojaHorasExtrasPeriodo(wb, hoja) {
           : `Salida ${diasCruce} días después del día de entrada.`;
       }
       if (datos[`_${fecha.salida}SalidaTemprano`] && datos[fecha.salida] !== "" && diasCruce === 0) {
-        fila.getCell(primeraColumna + 1).font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
-        fila.getCell(primeraColumna + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const celdaSalida = fila.getCell(primeraColumna + 1);
+        celdaSalida.font = { size: 10, bold: true, color: { argb: "FFB71C1C" } };
+        celdaSalida.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+        const notaSalida = datos[`_${fecha.salida}NotaSalidaTemprano`];
+        if (notaSalida) celdaSalida.note = notaSalida;
       }
     });
   });
@@ -1188,10 +1202,12 @@ export async function exportarExcelBonito(hojas, nombreArchivo) {
           if (c === "Entrada" && fila._llegadaTarde) {
             cell.font = { size: 11, bold: true, color: { argb: "FFB71C1C" } };
             cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+            if (fila._notaLlegadaTarde) cell.note = fila._notaLlegadaTarde;
           }
           if (c === "Salida" && fila._salidaTemprano) {
             cell.font = { size: 11, bold: true, color: { argb: "FFB71C1C" } };
             cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+            if (fila._notaSalidaTemprano) cell.note = fila._notaSalidaTemprano;
           }
         });
       }

@@ -124,6 +124,7 @@ function celdaDeducida(reg) {
     case "falta": return { texto: "FALTA", clase: "celda-especial" };
     case "permiso": return { texto: "PERMISO AUTORIZADO", clase: "celda-especial" };
     case "vacaciones": return { texto: "VAC", clase: "celda-especial" };
+    case "sucursal_fosforera": return { texto: "SUC. FOSFORERA", clase: "celda-especial" };
     default: {
       const horas = deduccionBanco(reg);
       if (horas > 0) {
@@ -248,7 +249,7 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
       const reg = propios.find(r => r.fecha === f);
       if (!reg) {
         fila[etiqueta] = "";
-      } else if (["subsidio", "falta", "permiso", "vacaciones"].includes(reg.tipo)) {
+      } else if (["subsidio", "falta", "permiso", "vacaciones", "sucursal_fosforera"].includes(reg.tipo)) {
         fila[etiqueta] = celdaDeducida(reg).texto;
       } else {
         fila[etiqueta] = deduccionBanco(reg);
