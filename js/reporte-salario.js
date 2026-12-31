@@ -5,7 +5,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import {
   collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, formatoFechaDMY, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, formatoFechaDMY, ordenarEmpleados, coincideBusqueda, minutosSinAlmuerzo } from "./formato.js";
 import { exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones } from "./excel-export.js";
 
 let empleados = [];
@@ -88,8 +88,8 @@ function incidenciaReal(r) {
   const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
   const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
   return {
-    llegada: round2(Math.max(0, entrada - entradaEsperada) / 60),
-    salida: round2(Math.max(0, salidaEsperada - salida) / 60)
+    llegada: round2(minutosSinAlmuerzo(entradaEsperada, entrada, entradaEsperada, salidaEsperada) / 60),
+    salida: round2(minutosSinAlmuerzo(salida, salidaEsperada, entradaEsperada, salidaEsperada) / 60)
   };
 }
 function deduccionSalario(r) {

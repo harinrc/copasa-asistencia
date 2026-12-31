@@ -116,3 +116,25 @@ export function coincideBusqueda(texto, consulta) {
   if (!consulta) return true;
   return normalizarTexto(texto).includes(normalizarTexto(consulta));
 }
+
+// Hora de almuerzo estándar (12:00 PM a 01:00 PM). Solo se descuenta cuando
+// el horario esperado del día abarca el almuerzo (ej. lunes–viernes 08:00–17:00).
+// En sábados (08:00–12:00) no se descuenta nada.
+export const ALMUERZO_INICIO_MIN = 12 * 60;
+export const ALMUERZO_FIN_MIN = 13 * 60;
+
+export function cubreHoraAlmuerzo(entradaEsperadaMin, salidaEsperadaMin) {
+  return (entradaEsperadaMin == null || entradaEsperadaMin < ALMUERZO_INICIO_MIN) &&
+    (salidaEsperadaMin == null || salidaEsperadaMin > ALMUERZO_FIN_MIN);
+}
+
+// Calcula los minutos entre [inicioMin, finMin] excluyendo el traslape con
+// la hora de almuerzo (12:00–13:00) cuando el horario del día la incluye.
+export function minutosSinAlmuerzo(inicioMin, finMin, entradaEsperadaMin = null, salidaEsperadaMin = null) {
+  if (finMin <= inicioMin) return 0;
+  let traslape = 0;
+  if (cubreHoraAlmuerzo(entradaEsperadaMin, salidaEsperadaMin)) {
+    traslape = Math.max(0, Math.min(finMin, ALMUERZO_FIN_MIN) - Math.max(inicioMin, ALMUERZO_INICIO_MIN));
+  }
+  return Math.max(0, (finMin - inicioMin) - traslape);
+}

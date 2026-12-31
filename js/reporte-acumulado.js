@@ -4,7 +4,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import {
   collection, doc, onSnapshot, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, formatoDiasHoras, formatoFechaDMY, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, formatoDiasHoras, formatoFechaDMY, ordenarEmpleados, coincideBusqueda, minutosSinAlmuerzo } from "./formato.js";
 import {
   exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
 } from "./excel-export.js";
@@ -167,7 +167,10 @@ function deduccionBanco(r) {
     const esSabado = new Date(`${r.fecha}T00:00:00`).getDay() === 6;
     const entradaEsperada = toMinutos(esSabado ? horario.entradaSabado : horario.entrada);
     const salidaEsperada = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
-    return round2((Math.max(0, entrada - entradaEsperada) + Math.max(0, salidaEsperada - salida)) / 60);
+    return round2((
+      minutosSinAlmuerzo(entradaEsperada, entrada, entradaEsperada, salidaEsperada) +
+      minutosSinAlmuerzo(salida, salidaEsperada, entradaEsperada, salidaEsperada)
+    ) / 60);
   }
   if ((r.horasDeducidasBanco || 0) > 0) return round2(r.horasDeducidasBanco);
   if (r.tipo === "a_cuenta_acumulado") return 8;

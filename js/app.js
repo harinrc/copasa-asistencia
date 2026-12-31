@@ -6,7 +6,7 @@ import {
   collection, doc, addDoc, updateDoc, deleteDoc, setDoc, getDoc,
   getDocs, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, parseHHMM, formatoDiasHoras, fechaLocalHoy, formatoHora12, formatoFechaDMY, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, parseHHMM, formatoDiasHoras, fechaLocalHoy, formatoHora12, formatoFechaDMY, ordenarEmpleados, coincideBusqueda, cubreHoraAlmuerzo, minutosSinAlmuerzo } from "./formato.js";
 import {
   exportarExcelBonito, FORMATO_DURACION_EXCEL, formulaSumaDuraciones, etiquetasFechasExcel
 } from "./excel-export.js";
@@ -407,8 +407,14 @@ function calculoJornadaReal(r) {
   const salidaEsperada = parseHHMM(horarioDia.salida);
   const antes = round2(Math.max(0, entradaEsperada - entrada));
   const despues = round2(Math.max(0, salida - salidaEsperada));
-  const llegadaTardeHoras = round2(Math.max(0, entrada - entradaEsperada));
-  const salidaTempranoHoras = round2(Math.max(0, salidaEsperada - salida));
+  const entradaMin = minutosHora(r.horaEntrada);
+  let salidaMin = minutosHora(r.horaSalida);
+  salidaMin += Math.max(0, diasDespuesSalida) * 24 * 60;
+  if (diasDespuesSalida === 0 && salidaMin < entradaMin) salidaMin += 24 * 60;
+  const entradaEsperadaMin = minutosHora(horarioDia.entrada);
+  const salidaEsperadaMin = minutosHora(horarioDia.salida);
+  const llegadaTardeHoras = round2(minutosSinAlmuerzo(entradaEsperadaMin, entradaMin, entradaEsperadaMin, salidaEsperadaMin) / 60);
+  const salidaTempranoHoras = round2(minutosSinAlmuerzo(salidaMin, salidaEsperadaMin, entradaEsperadaMin, salidaEsperadaMin) / 60);
   if (esTemporada(r.fecha) || esGuardadaComoExtraPagada(r)) {
     return {
       horasAcumuladasEntrada: 0,
@@ -716,8 +722,12 @@ document.getElementById("btn-exportar").addEventListener("click", async () => {
           const horaEntradaFormula = `${entradaEsperada[0]},${entradaEsperada[1] || 0},0`;
           const horaSalidaFormula = `${salidaEsperada[0]},${salidaEsperada[1] || 0},0`;
           const enTemporada = esTemporada(fecha);
+          const conAlmuerzo = cubreHoraAlmuerzo(minutosHora(horarioDia.entrada), minutosHora(horarioDia.salida));
+          const expresionLlegada = conAlmuerzo
+            ? `((D${filaExcel}-TIME(${horaEntradaFormula}))-MAX(0,MIN(D${filaExcel},TIME(13,0,0))-TIME(12,0,0)))`
+            : `(D${filaExcel}-TIME(${horaEntradaFormula}))`;
           formulaLlegada = {
-            formula: `IF(OR(D${filaExcel}="",D${filaExcel}<=TIME(${horaEntradaFormula})),"",ROUND((D${filaExcel}-TIME(${horaEntradaFormula}))*24,2)/24)`,
+            formula: `IF(OR(D${filaExcel}="",D${filaExcel}<=TIME(${horaEntradaFormula})),"",ROUND(${expresionLlegada}*24,2)/24)`,
             result: calculoReal.llegadaTardeHoras || ""
           };
           formulaEntradaAntes = enTemporada

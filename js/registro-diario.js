@@ -7,7 +7,7 @@ import {
   collection, doc, addDoc, deleteDoc, setDoc, getDoc,
   onSnapshot, query, orderBy, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { formatoHHMM, parseHHMM, fechaLocalHoy, ordenarEmpleados, coincideBusqueda } from "./formato.js";
+import { formatoHHMM, parseHHMM, fechaLocalHoy, ordenarEmpleados, coincideBusqueda, minutosSinAlmuerzo } from "./formato.js";
 
 let currentUser = null;
 let isAdmin = false;
@@ -125,8 +125,8 @@ function calculoJornadaReal(r) {
   const salidaEsperada = toMinutos(horarioDia.salida);
   const antes = round2(Math.max(0, entradaEsperada - entrada) / 60);
   const despues = round2(Math.max(0, salidaAjustada - salidaEsperada) / 60);
-  const llegadaTardeHoras = round2(Math.max(0, entrada - entradaEsperada) / 60);
-  const salidaTempranoHoras = round2(Math.max(0, salidaEsperada - salidaAjustada) / 60);
+  const llegadaTardeHoras = round2(minutosSinAlmuerzo(entradaEsperada, entrada, entradaEsperada, salidaEsperada) / 60);
+  const salidaTempranoHoras = round2(minutosSinAlmuerzo(salidaAjustada, salidaEsperada, entradaEsperada, salidaEsperada) / 60);
   if (esTemporada(r.fecha) || esGuardadaComoExtraPagada(r)) {
     return {
       horasAcumuladasEntrada: 0,
@@ -168,7 +168,9 @@ function horarioEsperado(fecha) {
 function horasJornadaEsperada(fecha) {
   const h = horarioEsperado(fecha);
   if (!h) return 0;
-  return round2(Math.max(0, toMinutos(h.salida) - toMinutos(h.entrada)) / 60);
+  const entradaMin = toMinutos(h.entrada);
+  const salidaMin = toMinutos(h.salida);
+  return round2(minutosSinAlmuerzo(entradaMin, salidaMin, entradaMin, salidaMin) / 60);
 }
 
 // ---------------- Saldo del banco de horas (para avisar deudas) ----------------
@@ -549,8 +551,8 @@ function calcularDia({ horaEntrada, horaSalida, fecha, modoDiaEspecial, diasDesp
   const salidaEst = toMinutos(esSabado ? horario.salidaSabado : horario.salida);
 
   const salidaAjustada = salidaConCruce(horaEntrada, horaSalida, diasDespuesSalida);
-  const llegadaTardeHoras = round2(Math.max(0, entrada - entradaEst) / 60);
-  const salidaTempranoHoras = round2(Math.max(0, salidaEst - salidaAjustada) / 60);
+  const llegadaTardeHoras = round2(minutosSinAlmuerzo(entradaEst, entrada, entradaEst, salidaEst) / 60);
+  const salidaTempranoHoras = round2(minutosSinAlmuerzo(salidaAjustada, salidaEst, entradaEst, salidaEst) / 60);
   const horasAcumuladasEntrada = round2(Math.max(0, entradaEst - entrada) / 60);
   const extraSalida = round2(Math.max(0, salidaAjustada - salidaEst) / 60);
   const extraEntrada = round2(Math.max(0, entradaEst - entrada) / 60);
